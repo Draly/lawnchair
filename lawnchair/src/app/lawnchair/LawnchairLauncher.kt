@@ -23,10 +23,12 @@ import android.content.Intent
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Pair
 import android.view.Display
 import android.view.View
 import android.view.ViewTreeObserver
+import android.widget.Toast
 import android.window.SplashScreen
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -45,6 +47,10 @@ import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.root.RootHelperManager
 import app.lawnchair.root.RootNotAvailableException
+import app.lawnchair.security.DeviceAuthenticator
+import app.lawnchair.security.GateDecision
+import app.lawnchair.security.LaunchGatePolicy
+import app.lawnchair.security.SecuredAppsProvider
 import app.lawnchair.theme.ThemeProvider
 import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.LawnchairShortcut
@@ -105,6 +111,12 @@ class LawnchairLauncher : QuickstepLauncher() {
         WindowInsetsControllerCompat(window, rootView)
     }
     private val themeProvider by unsafeLazy { ThemeProvider.INSTANCE.get(this) }
+    private val securedApps by unsafeLazy { SecuredAppsProvider.INSTANCE.get(this) }
+    private val deviceAuthenticator = DeviceAuthenticator(this)
+
+    /** Lancement d'une application sécurisée déjà authentifié (comparé par identité, valable peu de temps). */
+    private var authenticatedLaunch: Intent? = null
+    private var authenticatedLaunchAt = 0L
     private val noStatusBarStateListener = object : StateManager.StateListener<LauncherState> {
         override fun onStateTransitionStart(toState: LauncherState) {
             if (toState is OverviewState) {
@@ -300,8 +312,13 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onStateBack() {
         val searchInput = mAppsView?.searchUiManager?.editText
         val isSearching = mAppsView?.isSearching == true || searchInput?.hasFocus() == true
+        val hiddenAppsPager = mAppsView?.hiddenAppsPager
         if (isSearching) {
             mAppsView?.searchUiManager?.resetSearch()
+            allAppsController.animateAllAppsToNoScale()
+        } else if (hiddenAppsPager?.isAwayFromMain() == true) {
+            // Retour depuis une page d'applications masquées : revenir au tiroir avant de le fermer.
+            hiddenAppsPager.reset(animate = true)
             allAppsController.animateAllAppsToNoScale()
         } else {
             super.onStateBack()
@@ -428,6 +445,64 @@ class LawnchairLauncher : QuickstepLauncher() {
         return ActivityOptionsWrapper(options, callbacks)
     }
 
+    /**
+     * Porte des applications sécurisées. Quand le verrou natif d'Android n'est pas là pour imposer
+     * l'authentification, le launcher la demande lui-même avant chaque lancement qu'il effectue (icône du
+     * tiroir, de l'accueil ou d'un dossier, résultat de recherche, raccourci de l'appli).
+     */
+    override fun startActivitySafely(v: View?, intent: Intent, item: ItemInfo?): RunnableList? {
+        val packageName = intent.component?.packageName ?: intent.`package`
+        if (packageName == null ||
+            consumeAuthenticatedLaunch(intent) ||
+            !securedApps.needsLauncherAuth(packageName, item?.user)
+        ) {
+            return super.startActivitySafely(v, intent, item)
+        }
+        val decision = LaunchGatePolicy.forLaunch(
+            needsLauncherAuth = true,
+            availability = deviceAuthenticator.availability(),
+        )
+        when (decision) {
+            GateDecision.AUTHENTICATE -> authenticateThenLaunch(v, intent, item)
+
+            GateDecision.ALLOW_UNPROTECTED, GateDecision.ALLOW -> {
+                if (decision == GateDecision.ALLOW_UNPROTECTED) {
+                    Toast.makeText(this, R.string.secured_apps_no_screen_lock, Toast.LENGTH_LONG).show()
+                }
+                return super.startActivitySafely(v, intent, item)
+            }
+
+            GateDecision.DENY -> {
+                Toast.makeText(this, R.string.secured_apps_auth_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        }
+        return null
+    }
+
+    private fun authenticateThenLaunch(v: View?, intent: Intent, item: ItemInfo?) {
+        val label = item?.title?.takeIf { it.isNotBlank() }
+        val subtitle = if (label != null) {
+            getString(R.string.secured_app_auth_subtitle, label)
+        } else {
+            getString(R.string.secured_app_auth_subtitle_generic)
+        }
+        deviceAuthenticator.authenticate(getString(R.string.secured_app_auth_title), subtitle) { result ->
+            if (result == DeviceAuthenticator.Result.SUCCESS && !isDestroyed) {
+                authenticatedLaunch = intent
+                authenticatedLaunchAt = SystemClock.uptimeMillis()
+                super@LawnchairLauncher.startActivitySafely(v, intent, item)
+                // Lancement différé (launcher pas encore repris) : la porte le laissera passer à la reprise.
+                if (hasBeenResumed()) authenticatedLaunch = null
+            }
+        }
+    }
+
+    private fun consumeAuthenticatedLaunch(intent: Intent): Boolean {
+        if (intent !== authenticatedLaunch) return false
+        authenticatedLaunch = null
+        return SystemClock.uptimeMillis() - authenticatedLaunchAt <= AUTHENTICATED_LAUNCH_VALIDITY_MS
+    }
+
     override fun getActivityLaunchOptions(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
         return runCatching {
             super.getActivityLaunchOptions(v, item)
@@ -473,6 +548,8 @@ class LawnchairLauncher : QuickstepLauncher() {
         super.onResume()
         restartIfPending()
         refreshPredictionContainersFromModel()
+        // L'utilisateur a pu activer ou retirer un verrou d'appli natif dans les réglages d'Android.
+        securedApps.refreshNative()
 
         dragLayer.viewTreeObserver.addOnDrawListener(
             object : ViewTreeObserver.OnDrawListener {
@@ -499,7 +576,14 @@ class LawnchairLauncher : QuickstepLauncher() {
         refreshPredictionContainersFromModel()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Confidentialité : au retour sur le launcher, le tiroir ne montre pas les pages d'applis masquées.
+        mAppsView?.hiddenAppsPager?.reset(animate = false)
+    }
+
     override fun onDestroy() {
+        deviceAuthenticator.cancel()
         super.onDestroy()
         // Only actually closes if required, safe to call if not enabled
         SmartspacerClient.close()
@@ -557,6 +641,9 @@ class LawnchairLauncher : QuickstepLauncher() {
     companion object {
         private const val FLAG_RECREATE = 1 shl 0
         private const val FLAG_RESTART = 1 shl 1
+
+        /** Durée pendant laquelle un lancement authentifié, différé par le launcher, reste autorisé. */
+        private const val AUTHENTICATED_LAUNCH_VALIDITY_MS = 10_000L
 
         var sRestartFlags = 0
 

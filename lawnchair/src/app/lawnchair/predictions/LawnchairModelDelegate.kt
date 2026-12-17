@@ -169,6 +169,13 @@ class LawnchairModelDelegate @Inject constructor(
             .drop(1) // Skip
             .onEach { MODEL_EXECUTOR.execute { recreatePredictors() } }
             .launchIn(observerScope)
+
+        // Masquer / afficher une app doit retirer / rétablir sa suggestion sans attendre le prochain événement.
+        prefs2.hiddenApps.get()
+            .distinctUntilChanged()
+            .drop(1)
+            .onEach { MODEL_EXECUTOR.execute { syncPredictor() } }
+            .launchIn(observerScope)
     }
 
     private fun unregisterPredictionModeChanged() {

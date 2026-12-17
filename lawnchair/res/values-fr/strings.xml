@@ -17,4 +17,24 @@
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="generic_smartspace_concatenated_desc">%1$s, %2$s</string>
     <string name="accessibility_smartspace_page">Page %1$d sur %2$d</string>
+
+    <!-- Balayage vers les applis masquées et applis sécurisées -->
+    <string name="hidden_apps_swipe_label">Balayer pour afficher les applis masquées</string>
+    <string name="hidden_apps_swipe_description">Dans le tiroir des applis, balayez sur le côté pour afficher les applis masquées, puis encore une fois pour les applis sécurisées</string>
+    <string name="secured_apps_label">Applis sécurisées</string>
+    <string name="secure_app">Sécuriser l\'appli</string>
+    <string name="secure_app_description">Demander votre empreinte, votre visage ou le verrouillage de l\'écran avant l\'ouverture</string>
+    <string name="secure_app_native_description">Protégée par le verrouillage d\'applis d\'Android</string>
+    <string name="secured_apps_lock_native">Le verrouillage d\'applis d\'Android protège les applis sécurisées</string>
+    <string name="secured_apps_lock_launcher">Les applis sécurisées sont protégées par le launcher avec votre empreinte, votre visage ou le verrouillage de l\'écran</string>
+    <string name="secured_app_auth_title">Appli sécurisée</string>
+    <string name="secured_app_auth_subtitle">Confirmez que c\'est vous pour ouvrir %1$s</string>
+    <string name="secured_app_auth_subtitle_generic">Confirmez que c\'est vous pour continuer</string>
+    <string name="secured_app_remove_title">Retirer la protection</string>
+    <string name="secured_app_remove_subtitle">Confirmez que c\'est vous pour ne plus sécuriser %1$s</string>
+    <string name="secured_apps_no_screen_lock">Définissez un verrouillage de l\'écran pour protéger les applis sécurisées</string>
+    <string name="secured_apps_auth_unavailable">L\'authentification est indisponible pour le moment</string>
+    <string name="secured_apps_indicator">Sécurisée</string>
+    <string name="secured_apps_native_failed">Impossible de modifier le verrouillage de cette appli</string>
+    <string name="hidden_apps_secure_hint">Touchez le cadenas à côté d\'une appli masquée pour la sécuriser.</string>
 </resources>

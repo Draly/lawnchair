@@ -59,6 +59,7 @@ public class WorkProfileManager extends UserProfileManager
     private static final String TAG = "WorkProfileManager";
     private final ActivityAllAppsContainerView<?> mAllApps;
     private WorkUtilityView mWorkUtilityView;
+    private boolean mHiddenAppsPageShown;
     private final Predicate<UserHandle> mWorkProfileMatcher;
 
     public WorkProfileManager(
@@ -80,6 +81,20 @@ public class WorkProfileManager extends UserProfileManager
     @Override
     public void onActivePageChanged(int page) {
         updateWorkUtilityViews(page);
+    }
+
+    /**
+     * LC-Note: the work profile switch only belongs to the work tab. It stays hidden while one of the
+     * hidden apps pages (swipe perpendicular to the list scroll axis) is shown.
+     */
+    public void setHiddenAppsPageShown(boolean shown) {
+        mHiddenAppsPageShown = shown;
+        if (mWorkUtilityView != null) {
+            mWorkUtilityView.setSuppressed(shown);
+            if (!shown) {
+                updateWorkUtilityViews(mAllApps.getCurrentPage());
+            }
+        }
     }
 
     private void updateWorkUtilityViews(int page) {
@@ -144,6 +159,7 @@ public class WorkProfileManager extends UserProfileManager
         if (mWorkUtilityView.getParent() == null) {
             mAllApps.addView(mWorkUtilityView);
         }
+        mWorkUtilityView.setSuppressed(mHiddenAppsPageShown);
         int currentPage = mAllApps.getCurrentPage();
         if (currentPage != WORK) {
             mWorkUtilityView.animateVisibility(false);

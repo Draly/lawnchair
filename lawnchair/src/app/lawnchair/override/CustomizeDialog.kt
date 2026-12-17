@@ -34,12 +34,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lawnchair.BlankActivity
+import app.lawnchair.allapps.hidden.appKeyOf
 import app.lawnchair.gestures.type.GestureType
 import app.lawnchair.launcher
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
+import app.lawnchair.security.rememberSecuredAppsUi
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.components.AppGesturePreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
@@ -145,6 +147,7 @@ fun CustomizeAppDialog(
     val showComponentNames by preferenceManager2.showComponentNames.asState()
     val hiddenApps by preferenceManager2.hiddenApps.asState()
     val adapter = preferenceManager2.hiddenApps.getAdapter()
+    val securedApps = rememberSecuredAppsUi()
     val context = LocalContext.current
     var title by remember {
         mutableStateOf(prefs.customAppName[componentKey] ?: defaultTitle)
@@ -199,6 +202,16 @@ fun CustomizeAppDialog(
                     if (newValue) newSet.add(stringKey) else newSet.remove(stringKey)
                     adapter.onChange(newSet)
                 },
+            )
+            val packageName = componentKey.componentName.packageName
+            val appKey = appKeyOf(packageName, componentKey.user.hashCode())
+            SwitchPreference(
+                checked = securedApps.isSecured(appKey),
+                label = stringResource(id = R.string.secure_app),
+                description = stringResource(
+                    id = if (securedApps.isNativeLock) R.string.secure_app_native_description else R.string.secure_app_description,
+                ),
+                onCheckedChange = { newValue -> securedApps.request(appKey, packageName, defaultTitle, newValue) },
             )
         }
         if (context.launcher.stateManager.state != LauncherState.ALL_APPS) {

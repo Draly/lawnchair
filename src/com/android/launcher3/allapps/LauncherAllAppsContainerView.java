@@ -42,6 +42,12 @@ public class LauncherAllAppsContainerView extends ActivityAllAppsContainerView<L
     }
 
     @Override
+    protected boolean supportsHiddenAppsPages() {
+        // LC-Note: only the phone/tablet launcher drawer; the taskbar drawer is unchanged.
+        return true;
+    }
+
+    @Override
     protected int computeNavBarScrimHeight(WindowInsets insets) {
         return Utilities.ATLEAST_Q ? insets.getTappableElementInsets().bottom : insets.getStableInsetBottom();
     }

@@ -17,28 +17,39 @@
 package app.lawnchair.ui.preferences.destinations
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.lawnchair.allapps.hidden.appKeyOf
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.preferenceManager2
+import app.lawnchair.security.rememberSecuredAppsUi
 import app.lawnchair.ui.OverflowMenuGrouped
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.AppItem
 import app.lawnchair.ui.preferences.components.AppItemPlaceholder
+import app.lawnchair.ui.preferences.components.layout.PreferenceGroupDescription
 import app.lawnchair.ui.preferences.components.layout.PreferenceLazyColumn
 import app.lawnchair.ui.preferences.components.layout.PreferenceScaffold
 import app.lawnchair.ui.preferences.components.layout.preferenceGroupItems
@@ -57,6 +68,7 @@ fun HiddenAppsPreferences(
     val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
     val adapter = preferenceManager2().hiddenApps.getAdapter()
     val hiddenApps by adapter.state
+    val securedApps = rememberSecuredAppsUi()
     val pageTitle =
         if (hiddenApps.isEmpty()) {
             stringResource(id = R.string.hidden_apps_label)
@@ -84,6 +96,13 @@ fun HiddenAppsPreferences(
         Crossfade(targetState = apps.isNotEmpty(), label = "") { present ->
             if (present) {
                 PreferenceLazyColumn(it, state = state) {
+                    item {
+                        PreferenceGroupDescription(
+                            description = stringResource(R.string.hidden_apps_secure_hint) + "\n" + stringResource(
+                                if (securedApps.isNativeLock) R.string.secured_apps_lock_native else R.string.secured_apps_lock_launcher,
+                            ),
+                        )
+                    }
                     val toggleHiddenApp = { app: App ->
                         val key = app.key.toString()
                         val newSet = apps.asSequence()
@@ -96,8 +115,12 @@ fun HiddenAppsPreferences(
                     }
                     preferenceGroupItems(
                         items = apps,
-                        isFirstChild = true,
+                        isFirstChild = false,
                     ) { _, app ->
+                        val isHidden = hiddenApps.contains(app.key.toString())
+                        val packageName = app.key.componentName.packageName
+                        val appKey = appKeyOf(packageName, app.key.user.hashCode())
+                        val isSecured = securedApps.isSecured(appKey)
                         AppItem(
                             app = app,
                             onClick = {
@@ -105,10 +128,20 @@ fun HiddenAppsPreferences(
                                 toggleHiddenApp(app)
                             },
                         ) {
-                            Checkbox(
-                                checked = hiddenApps.contains(app.key.toString()),
-                                onCheckedChange = null,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                // Le cadenas reste visible tant que l'appli est sécurisée, même démasquée : sinon
+                                // la protection serait invisible et impossible à retirer ici.
+                                if (isHidden || isSecured) {
+                                    SecuredToggleButton(
+                                        secured = isSecured,
+                                        onToggle = { securedApps.request(appKey, packageName, app.label, it) },
+                                    )
+                                }
+                                Checkbox(
+                                    checked = isHidden,
+                                    onCheckedChange = null,
+                                )
+                            }
                         }
                     }
                 }
@@ -125,6 +158,26 @@ fun HiddenAppsPreferences(
                 }
             }
         }
+    }
+}
+
+/** Cadenas d'une ligne : plein et coloré si l'appli est sécurisée, ouvert sinon. */
+@Composable
+private fun SecuredToggleButton(
+    secured: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconToggleButton(
+        checked = secured,
+        onCheckedChange = onToggle,
+        modifier = modifier,
+    ) {
+        Icon(
+            imageVector = if (secured) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+            contentDescription = stringResource(R.string.secure_app),
+            tint = if (secured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

@@ -45,6 +45,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import app.lawnchair.allapps.hidden.HiddenApps;
+
 /**
  * Task to update model as a result of predicted apps update
  */
@@ -93,6 +95,10 @@ public class PredictionUpdateTask implements ModelUpdateTask {
                 }
                 ComponentName cn = new ComponentName(target.getPackageName(), className);
                 UserHandle user = target.getUser();
+                // LC-Note: hidden apps must not leak through predictions (all apps row, hotseat).
+                if (HiddenApps.isHidden(context, cn, user)) {
+                    continue;
+                }
                 itemInfo = apps.data.stream()
                         .filter(info -> user.equals(info.user) && cn.equals(info.componentName))
                         .map(ai -> {

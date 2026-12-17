@@ -89,6 +89,7 @@ public class WorkUtilityView extends LinearLayout implements Insettable,
     private final Rect mInsets = new Rect();
     private final Rect mImeInsets = new Rect();
     private int mFlags;
+    private boolean mSuppressed;
     private final ActivityContext mActivityContext;
     private final Context mContext;
     private final int mTextMarginStart;
@@ -207,7 +208,21 @@ public class WorkUtilityView extends LinearLayout implements Insettable,
         return super.isEnabled() && getVisibility() == VISIBLE;
     }
 
+    /**
+     * LC-Note: while suppressed (a hidden apps page covers the work tab) the view stays hidden,
+     * whatever the active tab.
+     */
+    void setSuppressed(boolean suppressed) {
+        mSuppressed = suppressed;
+        if (suppressed) {
+            animateVisibility(false);
+        }
+    }
+
     public void animateVisibility(boolean visible) {
+        if (visible && mSuppressed) {
+            return;
+        }
         clearAnimation();
         if (visible) {
             addFlag(FLAG_FADE_ONGOING);

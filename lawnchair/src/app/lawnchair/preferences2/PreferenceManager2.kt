@@ -345,6 +345,21 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = setOf(),
     )
 
+    /**
+     * Applications sécurisées (clés `ComponentKey.toString()`, la protection porte sur le paquet).
+     * Sert de repli quand le verrouillage d'applications natif d'Android n'est pas disponible.
+     */
+    val securedApps = preference(
+        key = stringSetPreferencesKey(name = "secured_apps"),
+        defaultValue = setOf(),
+    )
+
+    /** Active le balayage perpendiculaire du tiroir qui révèle les pages d'applications masquées. */
+    val hiddenAppsSwipeEnabled = preference(
+        key = booleanPreferencesKey(name = "hidden_apps_swipe_enabled"),
+        defaultValue = true,
+    )
+
     val roundedWidgets = preference(
         key = booleanPreferencesKey(name = "rounded_widgets"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_rounded_widgets),
@@ -914,9 +929,11 @@ class PreferenceManager2 @Inject constructor(
             .launchIn(scope)
 
         initializeIconShape(iconShape.firstCached(this))
+        // distinctUntilChanged() doit précéder drop(1) : le DataStore émet à chaque écriture, quelle que soit la clé.
+        // Dans l'ordre inverse, la première écriture après le démarrage relançait le launcher et fermait les boîtes ouvertes.
         iconShape.get()
-            .drop(1)
             .distinctUntilChanged()
+            .drop(1)
             .onEach { shape ->
                 initializeIconShape(shape)
                 L3ThemeManager.INSTANCE.get(context)
@@ -925,14 +942,14 @@ class PreferenceManager2 @Inject constructor(
             .launchIn(scope)
 
         hotseatMode.get()
-            .drop(1)
             .distinctUntilChanged()
+            .drop(1)
             .onEach { reloadHelper.restart() }
             .launchIn(scope)
 
         isHotseatEnabled.get()
-            .drop(1)
             .distinctUntilChanged()
+            .drop(1)
             .onEach {
                 reloadHelper.recreate()
                 reloadHelper.reloadGrid()
@@ -940,14 +957,14 @@ class PreferenceManager2 @Inject constructor(
             .launchIn(scope)
 
         hotseatQsbProvider.get()
-            .drop(1)
             .distinctUntilChanged()
+            .drop(1)
             .onEach { reloadHelper.recreate() }
             .launchIn(scope)
 
         enableLabelInDock.get()
-            .drop(1)
             .distinctUntilChanged()
+            .drop(1)
             .onEach { reloadHelper.reloadGrid() }
             .launchIn(scope)
     }

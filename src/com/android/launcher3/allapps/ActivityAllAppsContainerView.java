@@ -107,7 +107,7 @@ import com.android.launcher3.workprofile.PersonalWorkSlidingTabStrip;
 import com.android.systemui.plugins.AllAppsRow;
 
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -116,6 +116,9 @@ import java.util.stream.Stream;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import static com.topjohnwu.superuser.internal.Utils.context;
 import app.lawnchair.allapps.LawnchairAlphabeticalAppsList;
+import app.lawnchair.allapps.hidden.AppListMode;
+import app.lawnchair.allapps.hidden.HiddenAppsPager;
+import app.lawnchair.allapps.hidden.HiddenPage;
 import app.lawnchair.font.FontManager;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
@@ -145,6 +148,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     protected final T mActivityContext;
     protected final List<AdapterHolder> mAH;
+    /** LC-Note: hidden apps pages (swipe perpendicular to the list scroll axis), if supported. */
+    @Nullable protected HiddenAppsPager mHiddenAppsPager;
     protected final Predicate<ItemInfo> mPersonalMatcher = info -> {
         if (info == null) {
             return false;
@@ -256,7 +261,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 UserCache.INSTANCE.get(mActivityContext));
         mPrivateSpaceBottomExtraSpace = context.getResources().getDimensionPixelSize(
                 R.dimen.ps_extra_bottom_padding);
-        mAH = Arrays.asList(null, null, null);
+        // LC-Note: two extra holders (HIDDEN, SECURED) back the hidden apps pages when supported.
+        mAH = new ArrayList<>(Collections.nCopies(
+                supportsHiddenAppsPages() ? 5 : 3, (AdapterHolder) null));
         mNavBarScrimPaint = new Paint();
         mNavBarScrimPaint.setColor(Themes.getNavBarScrimColor(mActivityContext));
 
@@ -307,6 +314,14 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 new LawnchairAlphabeticalAppsList<>(mActivityContext, mAllAppsStore, mWorkManager, null)));
         mAH.set(SEARCH, new AdapterHolder(SEARCH,
                 new LawnchairAlphabeticalAppsList<>(mActivityContext, mAllAppsStore, null, null)));
+        if (supportsHiddenAppsPages()) {
+            mAH.set(AdapterHolder.HIDDEN, new AdapterHolder(AdapterHolder.HIDDEN,
+                    new LawnchairAlphabeticalAppsList<>(mActivityContext, mAllAppsStore, null, null,
+                            AppListMode.HIDDEN_PLAIN)));
+            mAH.set(AdapterHolder.SECURED, new AdapterHolder(AdapterHolder.SECURED,
+                    new LawnchairAlphabeticalAppsList<>(mActivityContext, mAllAppsStore, null, null,
+                            AppListMode.HIDDEN_SECURED)));
+        }
 
         getLayoutInflater().inflate(R.layout.all_apps_content, this);
         mHeader = findViewById(R.id.all_apps_header);
@@ -345,6 +360,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
         mAH.get(SEARCH).setup(mSearchRecyclerView,
                 /* Filter out A-Z apps */ itemInfo -> false);
+        // LC-Note: must run before rebindAdapters() so the fast scroller ends up bound to the
+        // main list.
+        setUpHiddenAppsPages();
         rebindAdapters(true /* force */);
         float cornerRadius = Themes.getDialogCornerRadius(getContext());
         mBottomSheetCornerRadii = new float[]{
@@ -479,6 +497,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (!mSearchTransitionController.isRunning() && goingToSearch == isSearching()) {
             return;
         }
+        if (goingToSearch && mHiddenAppsPager != null) {
+            // LC-Note: search always starts from the main list.
+            mHiddenAppsPager.reset(false /* animate */);
+        }
         mSearchExitInProgress = !goingToSearch;
         mFastScroller.setVisibility(goingToSearch ? INVISIBLE : VISIBLE);
         if (goingToSearch) {
@@ -565,6 +587,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      * @param exitSearch Whether to force exit the search state and return to A-Z apps list.
      */
     public void reset(boolean animate, boolean exitSearch) {
+        // LC-Note: back to the main list (drawer closed, tab switched, ...).
+        if (mHiddenAppsPager != null) {
+            mHiddenAppsPager.reset(false /* animate */);
+        }
         // Scroll Main and Work RV to top. Search RV is done in `resetSearch`.
         if (!PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())) {
             for (int i = 0; i < mAH.size(); i++) {
@@ -595,6 +621,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      * Exits search and returns to A-Z apps list. Scroll to the private space header.
      */
     public void resetAndScrollToPrivateSpaceHeader() {
+        if (mHiddenAppsPager != null) {
+            mHiddenAppsPager.reset(false /* animate */);
+        }
         // Animate to A-Z with 0 time to reset the animation with proper state management.
         // We can't rely on `animateToSearchState` with delay inside `resetSearch` because that will
         // conflict with following scrolling to bottom, so we need it with 0 time here.
@@ -652,7 +681,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      * @return {@code true} if back gesture should exit search rather than change launcher state.
       */
     public boolean shouldBackExitSearch() {
-        return isSearching();
+        // LC-Note: Back also leaves a hidden apps page before it closes the drawer.
+        return isSearching() || (mHiddenAppsPager != null && mHiddenAppsPager.isAwayFromMain());
     }
 
     @Override
@@ -840,6 +870,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             layoutBelowSearchContainer(rvContainer, showTabs);
             layoutBelowSearchContainer(getSearchRecyclerView(), /* tabs= */ false);
         }
+        if (supportsHiddenAppsPages()) {
+            layoutHiddenAppsPage(mAH.get(AdapterHolder.HIDDEN).mRecyclerView);
+            layoutHiddenAppsPage(mAH.get(AdapterHolder.SECURED).mRecyclerView);
+        }
 
         updateSearchResultsVisibility();
     }
@@ -868,6 +902,14 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 adapterHolder.mRecyclerView.scrollToTop();
             }
         });
+        if (supportsHiddenAppsPages()) {
+            // LC-Note: the header (suggestions, tabs) slides away with the main page, so the hidden
+            // apps pages start right under the search bar.
+            for (int type = AdapterHolder.HIDDEN; type <= AdapterHolder.SECURED; type++) {
+                mAH.get(type).mPadding.top = 0;
+                mAH.get(type).applyPadding();
+            }
+        }
         mAdditionalHeaderRows.forEach(row -> mHeader.onPluginConnected(row, mActivityContext));
 
         removeCustomRules(mHeader);
@@ -1286,13 +1328,17 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (mTouchHandler != null) {
             return mTouchHandler.handleTouchEvent(ev, mFastScrollerOffset);
         }
-        return false;
+        // LC-Note: swipe perpendicular to the list scroll axis towards the hidden apps pages.
+        return mHiddenAppsPager != null && mHiddenAppsPager.onInterceptTouchEvent(ev);
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
         if (!isInAllApps()) {
             return false;
+        }
+        if (mHiddenAppsPager != null && mHiddenAppsPager.isDragging()) {
+            return mHiddenAppsPager.onTouchEvent(ev);
         }
 
         if (ev.getAction() == MotionEvent.ACTION_DOWN) {
@@ -1340,8 +1386,158 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         return mAH.get(AdapterHolder.SEARCH).mOnFocusChangeListener;
     }
 
+    /**
+     * LC-Note: whether this container hosts the hidden apps pages (swipe perpendicular to the
+     * list scroll axis). Called from the constructor: must not depend on subclass state.
+     */
+    protected boolean supportsHiddenAppsPages() {
+        return false;
+    }
+
+    /** The hidden apps pager, or {@code null} if this container does not support it. */
+    @Nullable
+    public HiddenAppsPager getHiddenAppsPager() {
+        return mHiddenAppsPager;
+    }
+
+    /** Apps hidden but not secured (first swipe). Only valid if hidden apps pages are supported. */
+    public AlphabeticalAppsList<T> getHiddenAppList() {
+        return mAH.get(AdapterHolder.HIDDEN).mAppsList;
+    }
+
+    /** Apps hidden and secured (second swipe). Only valid if hidden apps pages are supported. */
+    public AlphabeticalAppsList<T> getSecuredAppList() {
+        return mAH.get(AdapterHolder.SECURED).mAppsList;
+    }
+
+    /** Creates the hidden apps pages: two A-Z lists laid out like the single list, off the pager. */
+    private void setUpHiddenAppsPages() {
+        if (!supportsHiddenAppsPages()) {
+            return;
+        }
+        for (int type = AdapterHolder.HIDDEN; type <= AdapterHolder.SECURED; type++) {
+            AllAppsRecyclerView pageView = (AllAppsRecyclerView) getLayoutInflater()
+                    .inflate(R.layout.all_apps_hidden_page, this, false);
+            // Right above the main list (under the header), so the header keeps floating over it.
+            addView(pageView, indexOfChild(getAppsRecyclerViewContainer()) + 1);
+            mAH.get(type).setup(pageView, this::matchesHiddenPagesProfile);
+            mAllAppsStore.registerIconContainer(pageView);
+        }
+        mHiddenAppsPager = new HiddenAppsPager(new HiddenAppsPager.Host() {
+            @NonNull
+            @Override
+            public View getContainer() {
+                return ActivityAllAppsContainerView.this;
+            }
+
+            @Nullable
+            @Override
+            public View getPageView(@NonNull HiddenPage page) {
+                switch (page) {
+                    case MAIN:
+                        return getAppsRecyclerViewContainer();
+                    case HIDDEN:
+                        return mAH.get(AdapterHolder.HIDDEN).mRecyclerView;
+                    case SECURED:
+                        return mAH.get(AdapterHolder.SECURED).mRecyclerView;
+                    default:
+                        return null;
+                }
+            }
+
+            @NonNull
+            @Override
+            public List<View> getMainCompanionViews() {
+                return Collections.singletonList(mHeader);
+            }
+
+            @Override
+            public boolean hasContent(@NonNull HiddenPage page) {
+                switch (page) {
+                    case HIDDEN:
+                        return getHiddenAppList().getNumFilteredApps() > 0;
+                    case SECURED:
+                        return getSecuredAppList().getNumFilteredApps() > 0;
+                    default:
+                        return true;
+                }
+            }
+
+            @Override
+            public boolean isGestureAllowed() {
+                return isInAllApps() && !isSearching() && !mSearchTransitionController.isRunning()
+                        && PreferenceCacheExtensionsKt.firstCached(pref2.getHiddenAppsSwipeEnabled());
+            }
+
+            @Override
+            public boolean mainCanScrollForward() {
+                // With work tabs, horizontal swipes belong to the tabs until the last one.
+                return mUsingTabs && mViewPager != null
+                        && mViewPager.getNextPage() < mViewPager.getPageCount() - 1;
+            }
+
+            @Override
+            public void onPageSettled(@NonNull HiddenPage page) {
+                // The work profile switch only belongs to the work tab, not to the hidden apps pages.
+                mWorkManager.setHiddenAppsPageShown(page != HiddenPage.MAIN);
+                onHiddenAppsPageSettled();
+            }
+
+            @Override
+            public void onMovingChanged(boolean moving) {
+                mFastScroller.setVisibility(!moving && showFastScroller ? VISIBLE : INVISIBLE);
+            }
+        });
+        Runnable onContentChanged = () -> {
+            if (mHiddenAppsPager != null) {
+                mHiddenAppsPager.onContentChanged();
+            }
+        };
+        ((LawnchairAlphabeticalAppsList<T>) getHiddenAppList()).setOnItemsChanged(onContentChanged);
+        ((LawnchairAlphabeticalAppsList<T>) getSecuredAppList()).setOnItemsChanged(onContentChanged);
+    }
+
+    /**
+     * The hidden apps pages list the hidden apps of the personal and work profiles (a hidden work
+     * app is in neither tab). Private space apps stay out: the private space has its own lock.
+     */
+    private boolean matchesHiddenPagesProfile(ItemInfo info) {
+        return mPersonalMatcher.test(info) || mWorkManager.getItemInfoMatcher().test(info);
+    }
+
+    /** Re-targets the shared fast scroller and the header protection to the visible list. */
+    private void onHiddenAppsPageSettled() {
+        AllAppsRecyclerView rv = getActiveAppsRecyclerView();
+        if (rv == null) {
+            return;
+        }
+        mFastScroller.setRecyclerView(rv);
+        mFastScroller.setFastScrollerLocation(ALL_APPS_SCROLLER);
+        rv.onUpdateScrollbar(0);
+        updateHeaderScroll(rv.computeVerticalScrollOffset());
+    }
+
+    /** Applies the same layout rules as the single (tab-less) list to the hidden apps pages. */
+    private void layoutHiddenAppsPage(@Nullable View pageView) {
+        if (pageView == null) {
+            return;
+        }
+        removeCustomRules(pageView);
+        if (isAppDrawerSearchBarHidden()) {
+            layoutWithoutSearchContainer(pageView, /* tabs= */ false);
+        } else if (isSearchBarFloating()) {
+            alignParentTop(pageView, /* tabs= */ false);
+        } else {
+            layoutBelowSearchContainer(pageView, /* tabs= */ false);
+        }
+    }
+
     /** The current apps recycler view in the container. */
     private AllAppsRecyclerView getActiveAppsRecyclerView() {
+        if (mHiddenAppsPager != null
+                && mHiddenAppsPager.getCurrentPageView() instanceof AllAppsRecyclerView) {
+            return (AllAppsRecyclerView) mHiddenAppsPager.getCurrentPageView();
+        }
         if (!mUsingTabs || isPersonalTab()) {
             return mAH.get(AdapterHolder.MAIN).mRecyclerView;
         } else {
@@ -1825,6 +2021,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         public static final int MAIN = 0;
         public static final int WORK = 1;
         public static final int SEARCH = 2;
+        // LC-Note: hidden apps pages (only present when supportsHiddenAppsPages()).
+        public static final int HIDDEN = 3;
+        public static final int SECURED = 4;
 
         private final int mType;
         public final BaseAllAppsAdapter<T> mAdapter;

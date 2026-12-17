@@ -928,6 +928,26 @@
         <item quantity="other">%1$d apps</item>
     </plurals>
 
+    <!-- Hidden apps swipe and secured apps -->
+    <string name="hidden_apps_swipe_label">Swipe to reveal hidden apps</string>
+    <string name="hidden_apps_swipe_description">In the app drawer, swipe sideways to show hidden apps, then swipe again for secured apps</string>
+    <string name="secured_apps_label">Secured apps</string>
+    <string name="secure_app">Secure app</string>
+    <string name="secure_app_description">Ask for your fingerprint, face or screen lock before opening</string>
+    <string name="secure_app_native_description">Protected by Android app lock</string>
+    <string name="secured_apps_lock_native">Android app lock is used to protect secured apps</string>
+    <string name="secured_apps_lock_launcher">Secured apps are protected by the launcher with your fingerprint, face or screen lock</string>
+    <string name="secured_app_auth_title">Secured app</string>
+    <string name="secured_app_auth_subtitle">Confirm it\'s you to open %1$s</string>
+    <string name="secured_app_auth_subtitle_generic">Confirm it\'s you to continue</string>
+    <string name="secured_app_remove_title">Remove protection</string>
+    <string name="secured_app_remove_subtitle">Confirm it\'s you to unsecure %1$s</string>
+    <string name="secured_apps_no_screen_lock">Set a screen lock to protect secured apps</string>
+    <string name="secured_apps_auth_unavailable">Authentication is unavailable right now</string>
+    <string name="secured_apps_indicator">Secured</string>
+    <string name="secured_apps_native_failed">Couldn\'t change the lock of this app</string>
+    <string name="hidden_apps_secure_hint">Tap the padlock next to a hidden app to secure it.</string>
+
     <!-- Folder settings -->
     <string name="folder_preview_bg_opacity_label">Icon preview background opacity</string>
     <string name="folder_bg_opacity_label">Folder background opacity</string>
