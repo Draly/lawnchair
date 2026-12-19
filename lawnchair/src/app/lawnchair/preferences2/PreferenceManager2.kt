@@ -41,6 +41,7 @@ import app.lawnchair.icons.shape.IconShapeManager
 import app.lawnchair.predictions.PredictionMode
 import app.lawnchair.preferences.PreferenceManager as LawnchairPreferenceManager
 import app.lawnchair.qsb.providers.QsbSearchProvider
+import app.lawnchair.recents.RecentsTakeover
 import app.lawnchair.recents.TakeoverStrategy
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.search.algorithms.engine.provider.web.WebSearchProvider
@@ -376,6 +377,16 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = TakeoverStrategy.DEFAULT,
         parse = { TakeoverStrategy.fromId(it) },
         save = { it.id },
+    )
+
+    /**
+     * Récents sans root, navigation par gestes : durée (ms) pendant laquelle les Récents du système doivent
+     * rester affichés avant d'être remplacés. Plus elle est longue, moins un balayage vers l'accueil ou un
+     * changement d'appli risque d'ouvrir les Récents par erreur (voir [RecentsTakeover.GESTURE_SETTLE_MS]).
+     */
+    val shizukuRecentsSettleMs = preference(
+        key = intPreferencesKey(name = "shizuku_recents_settle_ms"),
+        defaultValue = RecentsTakeover.GESTURE_SETTLE_MS.toInt(),
     )
 
     val roundedWidgets = preference(

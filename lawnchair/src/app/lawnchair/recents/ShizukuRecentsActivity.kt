@@ -22,6 +22,7 @@ import java.lang.ref.WeakReference
 class ShizukuRecentsActivity : ComponentActivity() {
     private val viewModel by viewModels<ShizukuRecentsViewModel>()
     private var createdAt = 0L
+    private var finishingFromStop = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,10 +49,18 @@ class ShizukuRecentsActivity : ComponentActivity() {
         window.setBackgroundBlurRadius((BLUR_RADIUS_DP * resources.displayMetrics.density).toInt())
     }
 
-    /** Un second appui sur Récents pendant que l'écran est ouvert le referme, comme sur Android. */
+    /**
+     * Un second appui sur Récents pendant que l'écran est ouvert le referme, comme sur Android. Une instance
+     * restée en arrière-plan (repoussée derrière l'appli) n'est pas « ouverte » : on la rafraîchit.
+     */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (SystemClock.uptimeMillis() - createdAt > TOGGLE_GRACE_MS) finish()
+        if (showing) {
+            if (SystemClock.uptimeMillis() - createdAt > TOGGLE_GRACE_MS) finish()
+        } else {
+            createdAt = SystemClock.uptimeMillis()
+            viewModel.load()
+        }
     }
 
     override fun onStart() {
@@ -59,11 +68,25 @@ class ShizukuRecentsActivity : ComponentActivity() {
         showing = true
     }
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        handledByUser = true
+    }
+
     override fun onStop() {
         showing = false
         super.onStop()
         // Quitter l'écran (Accueil, autre appli, partage…) termine la consultation.
-        if (!isChangingConfigurations) finish()
+        if (!isChangingConfigurations) {
+            finishingFromStop = true
+            finish()
+        }
+    }
+
+    override fun finish() {
+        // Retour, carte touchée, second appui… : tout ce qui ferme l'écran sans passer par onStop est voulu.
+        if (!finishingFromStop) handledByUser = true
+        super.finish()
     }
 
     override fun onDestroy() {
@@ -79,10 +102,19 @@ class ShizukuRecentsActivity : ComponentActivity() {
         @Volatile
         private var showing = false
 
+        @Volatile
+        private var handledByUser = false
+
         private var instance: WeakReference<ShizukuRecentsActivity>? = null
 
         /** `true` quand l'écran est affiché au premier plan. */
         val isShowing: Boolean get() = showing
+
+        /**
+         * `true` si, depuis la dernière ouverture, l'utilisateur a touché l'écran ou l'a fermé lui-même :
+         * s'il n'est plus là, ce n'est pas un accident à réparer.
+         */
+        val wasHandledByUser: Boolean get() = handledByUser
 
         /** Referme l'écran s'il est ouvert. */
         fun close() {
@@ -94,6 +126,7 @@ class ShizukuRecentsActivity : ComponentActivity() {
 
         /** Ouvre l'écran. Retourne `false` si le système refuse de lancer l'activité. */
         fun start(context: Context): Boolean = try {
+            handledByUser = false
             context.startActivity(createIntent(context))
             true
         } catch (e: RuntimeException) {

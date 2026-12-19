@@ -1010,8 +1010,13 @@
     <string name="shizuku_recents_accessibility_on">Enabled</string>
     <string name="shizuku_recents_accessibility_off">Disabled. Tap to turn on Lawnchair in the accessibility settings.</string>
     <string name="shizuku_recents_method_label">Opening method</string>
-    <string name="shizuku_recents_method_close_first">Close system Recents, then open (recommended)</string>
-    <string name="shizuku_recents_method_open_first">Open first (smoother, but the app may stay shrunk behind)</string>
+    <string name="shizuku_recents_method_close_first">Close system Recents, then open (slower, the screen can appear late)</string>
+    <string name="shizuku_recents_method_open_first">Open first, then close system Recents (recommended)</string>
+    <string name="shizuku_recents_settle_label">Gesture confirmation delay</string>
+    <string name="shizuku_recents_settle_description">%1$s. With gesture navigation, how long the system Recents must stay open before Lawnchair replaces them. A longer delay avoids opening Recents by mistake when you swipe home or switch apps.</string>
+    <string name="shizuku_recents_settle_fast">Short (450 ms)</string>
+    <string name="shizuku_recents_settle_balanced">Medium (700 ms)</string>
+    <string name="shizuku_recents_settle_careful">Long (1000 ms)</string>
     <string name="shizuku_recents_test">Open Lawnchair Recents</string>
     <string name="shizuku_recents_test_description">Shows the screen now, without using the Recents button</string>
     <string name="shizuku_recents_diagnostic">Run diagnostic</string>

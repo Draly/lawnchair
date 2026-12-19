@@ -65,8 +65,13 @@
     <string name="shizuku_recents_accessibility_on">Activé</string>
     <string name="shizuku_recents_accessibility_off">Désactivé. Touchez pour activer Lawnchair dans les réglages d\'accessibilité.</string>
     <string name="shizuku_recents_method_label">Méthode d\'ouverture</string>
-    <string name="shizuku_recents_method_close_first">Fermer les Récents du système, puis ouvrir (recommandé)</string>
-    <string name="shizuku_recents_method_open_first">Ouvrir d\'abord (plus fluide, mais l\'appli peut rester rétrécie derrière)</string>
+    <string name="shizuku_recents_method_close_first">Fermer les Récents du système, puis ouvrir (plus lent, l\'écran peut arriver en retard)</string>
+    <string name="shizuku_recents_method_open_first">Ouvrir d\'abord, puis fermer les Récents du système (recommandé)</string>
+    <string name="shizuku_recents_settle_label">Délai de confirmation du geste</string>
+    <string name="shizuku_recents_settle_description">%1$s. Avec la navigation par gestes, durée pendant laquelle les Récents du système doivent rester ouverts avant que Lawnchair les remplace. Un délai plus long évite d\'ouvrir les Récents par erreur quand vous revenez à l\'accueil ou changez d\'appli.</string>
+    <string name="shizuku_recents_settle_fast">Court (450 ms)</string>
+    <string name="shizuku_recents_settle_balanced">Moyen (700 ms)</string>
+    <string name="shizuku_recents_settle_careful">Long (1000 ms)</string>
     <string name="shizuku_recents_test">Ouvrir les Récents de Lawnchair</string>
     <string name="shizuku_recents_test_description">Affiche l\'écran tout de suite, sans passer par le bouton Récents</string>
     <string name="shizuku_recents_diagnostic">Lancer le diagnostic</string>

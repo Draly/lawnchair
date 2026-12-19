@@ -23,6 +23,7 @@ import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.recents.DiagnosticLine
 import app.lawnchair.recents.RecentsDiagnostic
+import app.lawnchair.recents.RecentsTakeover
 import app.lawnchair.recents.ShizukuBridge
 import app.lawnchair.recents.ShizukuRecentsActivity
 import app.lawnchair.recents.ShizukuState
@@ -59,8 +60,14 @@ fun ShizukuRecentsPreferences(modifier: Modifier = Modifier) {
     }
 
     val strategyEntries = listOf(
-        ListPreferenceEntry(TakeoverStrategy.CLOSE_THEN_OPEN) { stringResource(id = R.string.shizuku_recents_method_close_first) },
         ListPreferenceEntry(TakeoverStrategy.OPEN_THEN_CLOSE) { stringResource(id = R.string.shizuku_recents_method_open_first) },
+        ListPreferenceEntry(TakeoverStrategy.CLOSE_THEN_OPEN) { stringResource(id = R.string.shizuku_recents_method_close_first) },
+    )
+    val settleAdapter = prefs2.shizukuRecentsSettleMs.getAdapter()
+    val settleEntries = listOf(
+        ListPreferenceEntry(RecentsTakeover.SETTLE_CHOICES_MS[0]) { stringResource(id = R.string.shizuku_recents_settle_fast) },
+        ListPreferenceEntry(RecentsTakeover.SETTLE_CHOICES_MS[1]) { stringResource(id = R.string.shizuku_recents_settle_balanced) },
+        ListPreferenceEntry(RecentsTakeover.SETTLE_CHOICES_MS[2]) { stringResource(id = R.string.shizuku_recents_settle_careful) },
     )
 
     PreferenceGroup(
@@ -104,6 +111,14 @@ fun ShizukuRecentsPreferences(modifier: Modifier = Modifier) {
                     adapter = prefs2.shizukuRecentsStrategy.getAdapter(),
                     entries = strategyEntries,
                     label = stringResource(id = R.string.shizuku_recents_method_label),
+                )
+                ListPreference(
+                    adapter = settleAdapter,
+                    entries = settleEntries,
+                    label = stringResource(id = R.string.shizuku_recents_settle_label),
+                    description = settleEntries.firstOrNull { it.value == settleAdapter.state.value }
+                        ?.label?.invoke()
+                        ?.let { stringResource(id = R.string.shizuku_recents_settle_description, it) },
                 )
                 ClickablePreference(
                     label = stringResource(id = R.string.shizuku_recents_test),

@@ -21,6 +21,32 @@ internal class SystemTask(
     val entry: RecentTaskEntry,
     /** Composant de lancement de la tâche : sert à l'icône, au libellé et au verrouillage. */
     val component: ComponentName?,
+    /** Type d'activité du système (1 standard, 2 accueil, 3 Récents), 0 si inconnu. */
+    val activityType: Int = 0,
+    /** La tâche est affichée à l'écran (champ `isVisible` du système), `null` s'il n'est pas fourni. */
+    val isVisible: Boolean? = null,
+    /** La tâche a le focus (champ `isFocused` du système), `null` s'il n'est pas fourni. */
+    val isFocused: Boolean? = null,
+) {
+    /** Résumé court pour les journaux de diagnostic. */
+    fun describe(): String {
+        val name = component?.className?.substringAfterLast('.') ?: entry.packageName
+        return "#${entry.taskId} t$activityType $name v=${flag(isVisible)} f=${flag(isFocused)}"
+    }
+
+    private fun flag(value: Boolean?) = when (value) {
+        true -> "1"
+        false -> "0"
+        null -> "?"
+    }
+}
+
+/** État des Récents du système à un instant donné. */
+internal data class RecentsState(
+    /** La tâche des Récents du système existe. */
+    val present: Boolean,
+    /** Elle est la tâche qui a le focus (donc réellement affichée, pas seulement en cours de création). */
+    val focused: Boolean,
 )
 
 /**
@@ -144,11 +170,34 @@ internal class PrivilegedTaskClient private constructor(
      * Retourne le nombre de tâches fermées.
      */
     fun closeSystemRecents(recents: ComponentId): Int = runningTasks()
-        .filter { task ->
-            val component = task.component ?: return@filter false
-            component.packageName == recents.packageName && component.className == recents.className
-        }
+        .filter { it.matches(recents) }
         .count { removeTask(it.entry.taskId) }
+
+    /**
+     * Où en sont les Récents du système : la tâche existe-t-elle, et a-t-elle le focus ? Le focus est lu dans
+     * le champ `isFocused` quand le système le fournit ; sinon la tâche en tête de liste (la plus récente) le porte.
+     */
+    fun systemRecentsState(recents: ComponentId): RecentsState {
+        val tasks = runningTasks(STATE_TASKS_MAX)
+        val task = tasks.firstOrNull { it.matches(recents) }
+        val focusedTask = tasks.firstOrNull { it.isFocused == true } ?: tasks.firstOrNull()
+        return RecentsState(present = task != null, focused = task != null && task === focusedTask)
+    }
+
+    /**
+     * `true` quand la tâche qui a le focus est une appli ordinaire d'un autre paquet que `ownPackage` : ni
+     * l'accueil, ni les Récents, ni nous. C'est ce qu'on voit quand notre écran a été repoussé derrière l'appli.
+     */
+    fun foregroundIsApp(ownPackage: String): Boolean {
+        val tasks = runningTasks(STATE_TASKS_MAX)
+        val top = tasks.firstOrNull { it.isFocused == true } ?: tasks.firstOrNull() ?: return false
+        return !top.entry.isHomeOrRecents && top.entry.packageName != ownPackage
+    }
+
+    private fun SystemTask.matches(recents: ComponentId): Boolean {
+        val component = component ?: return false
+        return component.packageName == recents.packageName && component.className == recents.className
+    }
 
     private fun createSnapshotService(): SnapshotService? {
         val getter = getSnapshotManager ?: return null
@@ -202,6 +251,7 @@ internal class PrivilegedTaskClient private constructor(
         private const val NO_CAPTURE_TIME = -1L
         private const val PER_USER_RANGE = 100_000
         private const val RUNNING_TASKS_MAX = 50
+        private const val STATE_TASKS_MAX = 8
         private const val DEFAULT_DISPLAY_ID = 0
         private val START_SUCCESS_RANGE = 0..99
 
@@ -262,8 +312,9 @@ internal object TaskInfoReader {
             field(info, "topActivity") as? ComponentName,
         ).firstOrNull { it != null }
         val packageName = component?.packageName ?: baseIntent?.`package` ?: return null
+        val activityType = activityType(info)
         val isHome = baseIntent?.categories?.contains(Intent.CATEGORY_HOME) == true ||
-            activityType(info).let { it == ACTIVITY_TYPE_HOME || it == ACTIVITY_TYPE_RECENTS }
+            activityType == ACTIVITY_TYPE_HOME || activityType == ACTIVITY_TYPE_RECENTS
         val description = field(info, "taskDescription") as? ActivityManager.TaskDescription
         val entry = RecentTaskEntry(
             taskId = taskId,
@@ -276,7 +327,13 @@ internal object TaskInfoReader {
             label = description?.label,
             backgroundColor = description?.let { runCatching { it.backgroundColor }.getOrNull() }?.takeIf { it != 0 },
         )
-        return SystemTask(entry, component)
+        return SystemTask(
+            entry = entry,
+            component = component,
+            activityType = activityType,
+            isVisible = field(info, "isVisible") as? Boolean,
+            isFocused = field(info, "isFocused") as? Boolean,
+        )
     }
 
     private fun activityType(info: Any): Int = try {

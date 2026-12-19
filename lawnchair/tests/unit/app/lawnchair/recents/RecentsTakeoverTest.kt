@@ -135,6 +135,85 @@ class RecentsTakeoverTest {
         assertThat(action).isEqualTo(TakeoverAction.Ignore)
     }
 
+    private fun watcher(settleMs: Long = RecentsTakeover.GESTURE_SETTLE_MS) =
+        OverviewWatcher(startMs = 0L, settleMs = settleMs, startTimeoutMs = RecentsTakeover.START_TIMEOUT_MS)
+
+    @Test
+    fun `des Recents qui gardent le focus sont confirmes apres le delai`() {
+        val watcher = watcher()
+
+        assertThat(watcher.onSample(60, present = true, focused = true)).isEqualTo(OverviewVerdict.WAIT)
+        assertThat(watcher.onSample(300, present = true, focused = true)).isEqualTo(OverviewVerdict.WAIT)
+        assertThat(watcher.onSample(60 + RecentsTakeover.GESTURE_SETTLE_MS, present = true, focused = true))
+            .isEqualTo(OverviewVerdict.CONFIRMED)
+    }
+
+    @Test
+    fun `un balayage rapide vers l accueil n obtient jamais le focus et est abandonne`() {
+        val watcher = watcher()
+
+        assertThat(watcher.onSample(6, present = true, focused = false)).isEqualTo(OverviewVerdict.WAIT)
+        assertThat(watcher.onSample(63, present = true, focused = false)).isEqualTo(OverviewVerdict.WAIT)
+        assertThat(watcher.onSample(RecentsTakeover.START_TIMEOUT_MS, present = true, focused = false))
+            .isEqualTo(OverviewVerdict.ABORT)
+    }
+
+    @Test
+    fun `un geste qui finit a l accueil apres avoir eu le focus est abandonne`() {
+        val watcher = watcher()
+
+        assertThat(watcher.onSample(60, present = true, focused = true)).isEqualTo(OverviewVerdict.WAIT)
+        assertThat(watcher.onSample(240, present = true, focused = true)).isEqualTo(OverviewVerdict.WAIT)
+        assertThat(watcher.onSample(280, present = true, focused = false)).isEqualTo(OverviewVerdict.ABORT)
+    }
+
+    @Test
+    fun `des Recents disparus sont abandonnes`() {
+        assertThat(watcher().onSample(100, present = false, focused = false)).isEqualTo(OverviewVerdict.ABORT)
+        assertThat(watcher().onSample(100, present = false, focused = true)).isEqualTo(OverviewVerdict.ABORT)
+    }
+
+    @Test
+    fun `avec des boutons le premier focus suffit`() {
+        val watcher = watcher(settleMs = RecentsTakeover.BUTTON_SETTLE_MS)
+
+        assertThat(watcher.onSample(10, present = true, focused = false)).isEqualTo(OverviewVerdict.WAIT)
+        assertThat(watcher.onSample(50, present = true, focused = true)).isEqualTo(OverviewVerdict.CONFIRMED)
+    }
+
+    @Test
+    fun `le delai de confirmation par gestes laisse passer un balayage rapide`() {
+        // Un balayage vers l'accueil dure bien moins que le temps exigé pour des vrais Récents.
+        assertThat(RecentsTakeover.GESTURE_SETTLE_MS).isAtLeast(300L)
+        assertThat(RecentsTakeover.START_TIMEOUT_MS).isGreaterThan(RecentsTakeover.POLL_INTERVAL_MS * 4)
+    }
+
+    @Test
+    fun `les delais proposes sont croissants et contiennent celui par defaut`() {
+        val choices = RecentsTakeover.SETTLE_CHOICES_MS
+
+        assertThat(choices).isInOrder()
+        assertThat(choices).containsExactlyElementsIn(choices.distinct())
+        assertThat(choices).contains(RecentsTakeover.GESTURE_SETTLE_MS.toInt())
+    }
+
+    @Test
+    fun `un changement rapide d appli garde le focus aux Recents plus longtemps qu un balayage vers l accueil`() {
+        // Mesuré sur émulateur (focus aux Récents / fin du geste) : accueil 250 ms -> 190 ms, appli précédente
+        // 250 ms -> 590 ms. Le délai par défaut doit laisser le second cas se terminer avant la confirmation.
+        val watcher = watcher()
+
+        assertThat(watcher.onSample(60, present = true, focused = true)).isEqualTo(OverviewVerdict.WAIT)
+        assertThat(watcher.onSample(500, present = true, focused = true)).isEqualTo(OverviewVerdict.WAIT)
+        // La cible du changement d'appli prend le focus : on abandonne avant d'avoir confirmé.
+        assertThat(watcher.onSample(650, present = true, focused = false)).isEqualTo(OverviewVerdict.ABORT)
+    }
+
+    @Test
+    fun `la strategie par defaut ouvre d abord`() {
+        assertThat(TakeoverStrategy.DEFAULT).isEqualTo(TakeoverStrategy.OPEN_THEN_CLOSE)
+    }
+
     @Test
     fun `une strategie inconnue retombe sur celle par defaut`() {
         assertThat(TakeoverStrategy.fromId(null)).isEqualTo(TakeoverStrategy.DEFAULT)
