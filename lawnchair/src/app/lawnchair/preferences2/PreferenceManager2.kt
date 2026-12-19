@@ -41,6 +41,7 @@ import app.lawnchair.icons.shape.IconShapeManager
 import app.lawnchair.predictions.PredictionMode
 import app.lawnchair.preferences.PreferenceManager as LawnchairPreferenceManager
 import app.lawnchair.qsb.providers.QsbSearchProvider
+import app.lawnchair.recents.TakeoverStrategy
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.search.algorithms.engine.provider.web.WebSearchProvider
 import app.lawnchair.smartspace.model.SmartspaceCalendar
@@ -358,6 +359,23 @@ class PreferenceManager2 @Inject constructor(
     val hiddenAppsSwipeEnabled = preference(
         key = booleanPreferencesKey(name = "hidden_apps_swipe_enabled"),
         defaultValue = true,
+    )
+
+    /**
+     * Récents sans root : ouvre l'écran Récents de Lawnchair quand le bouton ou le geste Récents du
+     * système est utilisé. Demande Shizuku (lecture des tâches) et le service d'accessibilité (détection).
+     */
+    val shizukuRecentsEnabled = preference(
+        key = booleanPreferencesKey(name = "shizuku_recents_enabled"),
+        defaultValue = false,
+    )
+
+    /** Façon de remplacer les Récents du système (voir [TakeoverStrategy]). */
+    val shizukuRecentsStrategy = preference(
+        key = stringPreferencesKey(name = "shizuku_recents_strategy"),
+        defaultValue = TakeoverStrategy.DEFAULT,
+        parse = { TakeoverStrategy.fromId(it) },
+        save = { it.id },
     )
 
     val roundedWidgets = preference(

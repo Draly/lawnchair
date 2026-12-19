@@ -167,7 +167,7 @@
     <string name="sort_active_items_action">Sort active items</string>
 
     <!-- A11y description -->
-    <string name="accessibility_service_description">To perform certain actions when you use a gesture, such as locking your phone, Lawnchair requires accessibility access.\n\nLawnchair doesn\'t watch your actions, though all accessibility services require this privilege. Lawnchair discards any event sent by the system.\n\nTo lock your phone or open the Recents screen, Lawnchair uses the performGlobalAction accessibility service.</string>
+    <string name="accessibility_service_description">To perform certain actions when you use a gesture, such as locking your phone, Lawnchair requires accessibility access.\n\nLawnchair doesn\'t watch your actions, though all accessibility services require this privilege. Lawnchair discards any event sent by the system.\n\nTo lock your phone or open the Recents screen, Lawnchair uses the performGlobalAction accessibility service.\n\nOnly if you turn on \"Use Lawnchair Recents\", Lawnchair also looks at when the system\'s Recents screen appears, and nothing else, so it can open its own Recents screen instead.</string>
 
     <string name="iconPackPackageDefault" translatable="false">""</string>
 
@@ -982,6 +982,54 @@
 
     <string name="taskbar_label">Taskbar</string>
     <string name="enable_taskbar_experimental">Show taskbar (experimental)</string>
+
+    <!-- Recents without root (Shizuku + accessibility service) -->
+    <string name="shizuku_recents_open_shizuku">Open Shizuku</string>
+    <string name="shizuku_recents_grant_permission">Allow</string>
+    <string name="shizuku_recents_close">Close</string>
+    <string name="shizuku_recents_unavailable_not_running">Shizuku isn\'t running. Start it, then open Recents again.</string>
+    <string name="shizuku_recents_unavailable_unsupported">This version of Shizuku is too old. Update Shizuku, then open Recents again.</string>
+    <string name="shizuku_recents_unavailable_permission_needed">Allow Lawnchair in Shizuku to see your recent apps.</string>
+    <string name="shizuku_recents_unavailable_permission_denied">Shizuku refused access. Allow Lawnchair from the Shizuku app, then open Recents again.</string>
+    <string name="shizuku_recents_unavailable_failed">The system refused the request (%1$s). Open the diagnostic in Lawnchair settings for details.</string>
+    <string name="recents_screenshot_saved">Screenshot saved</string>
+    <string name="recents_screenshot_failed">Couldn\'t save the screenshot</string>
+    <string name="recents_share_failed">Couldn\'t share the screenshot</string>
+
+    <string name="shizuku_state_not_running">Not running. Start it from the Shizuku app.</string>
+    <string name="shizuku_state_unsupported">Version too old. Update Shizuku.</string>
+    <string name="shizuku_state_permission_needed">Running, but Lawnchair isn\'t allowed yet. Tap to allow it.</string>
+    <string name="shizuku_state_permission_denied">Access refused. Allow Lawnchair from the Shizuku app.</string>
+    <string name="shizuku_state_ready">Ready</string>
+
+    <string name="shizuku_recents_group_label">Recents without root</string>
+    <string name="shizuku_recents_switch_label">Use Lawnchair Recents</string>
+    <string name="shizuku_recents_switch_description">When you use the Recents button or gesture, Lawnchair opens its own Recents screen instead of the one from the Pixel Launcher. Needs Shizuku and the accessibility service. A brief flash can appear when it opens.</string>
+    <string name="shizuku_recents_shizuku_label">Shizuku</string>
+    <string name="shizuku_recents_accessibility_label">Accessibility service</string>
+    <string name="shizuku_recents_accessibility_on">Enabled</string>
+    <string name="shizuku_recents_accessibility_off">Disabled. Tap to turn on Lawnchair in the accessibility settings.</string>
+    <string name="shizuku_recents_method_label">Opening method</string>
+    <string name="shizuku_recents_method_close_first">Close system Recents, then open (recommended)</string>
+    <string name="shizuku_recents_method_open_first">Open first (smoother, but the app may stay shrunk behind)</string>
+    <string name="shizuku_recents_test">Open Lawnchair Recents</string>
+    <string name="shizuku_recents_test_description">Shows the screen now, without using the Recents button</string>
+    <string name="shizuku_recents_diagnostic">Run diagnostic</string>
+    <string name="shizuku_recents_diagnostic_description">Checks Shizuku, system calls, thumbnails and the accessibility service</string>
+    <string name="shizuku_recents_diagnostic_running">Running diagnostic…</string>
+
+    <string name="recents_diag_android">Android</string>
+    <string name="recents_diag_shizuku">Shizuku</string>
+    <string name="recents_diag_system_recents">System Recents</string>
+    <string name="recents_diag_accessibility">Accessibility service</string>
+    <string name="recents_diag_calls">System calls</string>
+    <string name="recents_diag_tasks">Recent tasks</string>
+    <string name="recents_diag_tasks_value">%1$d found, %2$d shown</string>
+    <string name="recents_diag_snapshot_cached">Cached thumbnail</string>
+    <string name="recents_diag_snapshot_fresh">Fresh thumbnail</string>
+    <string name="recents_diag_connected">Connected</string>
+    <string name="recents_diag_not_connected">Not connected</string>
+    <string name="recents_diag_none">None</string>
 
     <!--
 

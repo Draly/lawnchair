@@ -14,6 +14,7 @@ import app.lawnchair.LawnchairApp
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.observeAsState
 import app.lawnchair.preferences.preferenceManager
+import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.components.QuickActionsPreferences
 import app.lawnchair.ui.preferences.components.RecentsQuickAction
@@ -74,7 +75,10 @@ fun QuickstepPreferences(
         label = stringResource(id = R.string.quickstep_label),
         modifier = modifier,
     ) {
-        if (!LawnchairApp.isRecentsEnabled) QuickSwitchIgnoredWarning()
+        val shizukuRecentsEnabled by prefs2.shizukuRecentsEnabled.asState()
+        if (Utilities.ATLEAST_S) ShizukuRecentsPreferences()
+        // Avec les Récents de Lawnchair sans root, ces réglages s'appliquent à notre propre écran.
+        if (!LawnchairApp.isRecentsEnabled && !shizukuRecentsEnabled) QuickSwitchIgnoredWarning()
         val recentsTranslucentBackground by prefs.recentsTranslucentBackground.observeAsState()
         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
             SwitchPreference(

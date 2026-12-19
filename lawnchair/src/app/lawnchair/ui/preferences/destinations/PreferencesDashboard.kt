@@ -90,6 +90,7 @@ import app.lawnchair.util.isDefaultLauncher
 import app.lawnchair.util.restartLauncher
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.R
+import com.android.launcher3.Utilities
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.android.msdl.data.model.MSDLToken
 
@@ -201,7 +202,8 @@ fun PreferencesDashboard(
             )
 
             ExpandAndShrink(
-                visible = LawnchairApp.isRecentsEnabled || BuildConfig.DEBUG,
+                // Les Récents sans root (Shizuku) sont réglés dans cette page : visible dès Android 12.
+                visible = LawnchairApp.isRecentsEnabled || Utilities.ATLEAST_S,
             ) {
                 PreferenceCategory(
                     label = stringResource(id = R.string.quickstep_label),

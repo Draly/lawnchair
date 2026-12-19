@@ -37,4 +37,54 @@
     <string name="secured_apps_indicator">Sécurisée</string>
     <string name="secured_apps_native_failed">Impossible de modifier le verrouillage de cette appli</string>
     <string name="hidden_apps_secure_hint">Touchez le cadenas à côté d\'une appli masquée pour la sécuriser.</string>
+
+    <!-- Récents sans root (Shizuku + service d'accessibilité) -->
+    <string name="shizuku_recents_open_shizuku">Ouvrir Shizuku</string>
+    <string name="shizuku_recents_grant_permission">Autoriser</string>
+    <string name="shizuku_recents_close">Fermer</string>
+    <string name="shizuku_recents_unavailable_not_running">Shizuku n\'est pas démarré. Démarrez-le, puis rouvrez les Récents.</string>
+    <string name="shizuku_recents_unavailable_unsupported">Cette version de Shizuku est trop ancienne. Mettez Shizuku à jour, puis rouvrez les Récents.</string>
+    <string name="shizuku_recents_unavailable_permission_needed">Autorisez Lawnchair dans Shizuku pour voir vos applis récentes.</string>
+    <string name="shizuku_recents_unavailable_permission_denied">Shizuku a refusé l\'accès. Autorisez Lawnchair depuis l\'application Shizuku, puis rouvrez les Récents.</string>
+    <string name="shizuku_recents_unavailable_failed">Le système a refusé la demande (%1$s). Ouvrez le diagnostic dans les réglages de Lawnchair pour en savoir plus.</string>
+    <string name="recents_screenshot_saved">Capture d\'écran enregistrée</string>
+    <string name="recents_screenshot_failed">Impossible d\'enregistrer la capture d\'écran</string>
+    <string name="recents_share_failed">Impossible de partager la capture d\'écran</string>
+
+    <string name="shizuku_state_not_running">Non démarré. Lancez-le depuis l\'application Shizuku.</string>
+    <string name="shizuku_state_unsupported">Version trop ancienne. Mettez Shizuku à jour.</string>
+    <string name="shizuku_state_permission_needed">Démarré, mais Lawnchair n\'est pas encore autorisé. Touchez pour l\'autoriser.</string>
+    <string name="shizuku_state_permission_denied">Accès refusé. Autorisez Lawnchair depuis l\'application Shizuku.</string>
+    <string name="shizuku_state_ready">Prêt</string>
+
+    <string name="shizuku_recents_group_label">Récents sans root</string>
+    <string name="shizuku_recents_switch_label">Utiliser les Récents de Lawnchair</string>
+    <string name="shizuku_recents_switch_description">Quand vous utilisez le bouton ou le geste Récents, Lawnchair ouvre son propre écran Récents à la place de celui du lanceur Pixel. Demande Shizuku et le service d\'accessibilité. Un bref clignotement peut apparaître à l\'ouverture.</string>
+    <string name="shizuku_recents_shizuku_label">Shizuku</string>
+    <string name="shizuku_recents_accessibility_label">Service d\'accessibilité</string>
+    <string name="shizuku_recents_accessibility_on">Activé</string>
+    <string name="shizuku_recents_accessibility_off">Désactivé. Touchez pour activer Lawnchair dans les réglages d\'accessibilité.</string>
+    <string name="shizuku_recents_method_label">Méthode d\'ouverture</string>
+    <string name="shizuku_recents_method_close_first">Fermer les Récents du système, puis ouvrir (recommandé)</string>
+    <string name="shizuku_recents_method_open_first">Ouvrir d\'abord (plus fluide, mais l\'appli peut rester rétrécie derrière)</string>
+    <string name="shizuku_recents_test">Ouvrir les Récents de Lawnchair</string>
+    <string name="shizuku_recents_test_description">Affiche l\'écran tout de suite, sans passer par le bouton Récents</string>
+    <string name="shizuku_recents_diagnostic">Lancer le diagnostic</string>
+    <string name="shizuku_recents_diagnostic_description">Vérifie Shizuku, les appels système, les miniatures et le service d\'accessibilité</string>
+    <string name="shizuku_recents_diagnostic_running">Diagnostic en cours…</string>
+
+    <string name="recents_diag_android">Android</string>
+    <string name="recents_diag_shizuku">Shizuku</string>
+    <string name="recents_diag_system_recents">Récents du système</string>
+    <string name="recents_diag_accessibility">Service d\'accessibilité</string>
+    <string name="recents_diag_calls">Appels système</string>
+    <string name="recents_diag_tasks">Tâches récentes</string>
+    <string name="recents_diag_tasks_value">%1$d trouvées, %2$d affichées</string>
+    <string name="recents_diag_snapshot_cached">Miniature en cache</string>
+    <string name="recents_diag_snapshot_fresh">Miniature actualisée</string>
+    <string name="recents_diag_connected">Connecté</string>
+    <string name="recents_diag_not_connected">Non connecté</string>
+    <string name="recents_diag_none">Aucune</string>
+
+    <string name="accessibility_service_description">Pour effectuer certaines actions lorsque vous utilisez un geste, comme verrouiller votre téléphone, Lawnchair a besoin d\'un accès d\'accessibilité.\n\nLawnchair n\'observe pas vos actions, même si tous les services d\'accessibilité demandent ce privilège. Lawnchair ignore tout évènement envoyé par le système.\n\nPour verrouiller votre téléphone ou ouvrir l\'écran Récents, Lawnchair utilise le service d\'accessibilité performGlobalAction.\n\nSeulement si vous activez « Utiliser les Récents de Lawnchair », Lawnchair regarde aussi à quel moment l\'écran Récents du système apparaît, et rien d\'autre, afin d\'ouvrir son propre écran Récents à la place.</string>
 </resources>
