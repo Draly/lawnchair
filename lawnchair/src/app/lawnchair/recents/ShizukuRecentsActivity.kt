@@ -86,8 +86,15 @@ class ShizukuRecentsActivity : ComponentActivity() {
     override fun finish() {
         // Retour, carte touchée, second appui… : tout ce qui ferme l'écran sans passer par onStop est voulu.
         if (!finishingFromStop) handledByUser = true
+        Log.i(TAG, "Écran Récents fermé (${if (finishingFromStop) "plus visible" else "demandé"}) par ${closingCaller()}")
         super.finish()
     }
+
+    /** Les appelants de `finish()`, pour savoir qui a refermé l'écran quand on ne s'y attendait pas. */
+    private fun closingCaller(): String = Throwable().stackTrace
+        .drop(2)
+        .take(4)
+        .joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}" }
 
     override fun onDestroy() {
         if (instance?.get() === this) instance = null
