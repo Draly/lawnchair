@@ -166,6 +166,9 @@
     <string name="my_folder_label">My folder</string>
     <string name="sort_active_items_action">Sort active items</string>
 
+    <string name="folder_added_to_home">\"%1$s\" added to home screen (page %2$d)</string>
+    <string name="folder_needs_two_apps">A folder must contain at least 2 apps to be added to the home screen</string>
+
     <!-- A11y description -->
     <string name="accessibility_service_description">To perform certain actions when you use a gesture, such as locking your phone, Lawnchair requires accessibility access.\n\nLawnchair doesn\'t watch your actions, though all accessibility services require this privilege. Lawnchair discards any event sent by the system.\n\nTo lock your phone or open the Recents screen, Lawnchair uses the performGlobalAction accessibility service.\n\nOnly if you turn on \"Use Lawnchair Recents\", Lawnchair also looks at when the system\'s Recents screen appears, and nothing else, so it can open its own Recents screen instead.</string>
 

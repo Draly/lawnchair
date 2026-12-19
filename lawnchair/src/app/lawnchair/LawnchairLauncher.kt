@@ -285,7 +285,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun getAllAppsItemLongClickListener(): View.OnLongClickListener {
         return View.OnLongClickListener { view ->
-            if (view is FolderIcon && view.mInfo.id != ItemInfo.NO_ID) {
+            if (view is FolderIcon) {
                 LawnchairShortcut.showAppDrawerFolderPopup(this, view)
             } else {
                 super.getAllAppsItemLongClickListener().onLongClick(view)

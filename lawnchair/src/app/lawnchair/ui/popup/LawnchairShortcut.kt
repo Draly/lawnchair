@@ -23,6 +23,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.dp
 import app.lawnchair.LawnchairLauncher
+import app.lawnchair.folder.DrawerFolderToHome
 import app.lawnchair.override.CustomizeAppDialog
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
@@ -57,34 +58,49 @@ class LawnchairShortcut {
             folderIcon: FolderIcon,
         ): Boolean {
             val folderId = folderIcon.mInfo.id
-            if (folderId == ItemInfo.NO_ID) return false
+            val prefs2 = PreferenceManager2.getInstance(launcher)
+
+            val options = buildList {
+                if (folderId != ItemInfo.NO_ID) {
+                    add(
+                        OptionsPopupView.OptionItem(
+                            launcher,
+                            R.string.edit_folder,
+                            R.drawable.ic_edit,
+                            StatsLogManager.LauncherEvent.IGNORE,
+                        ) {
+                            launcher.startActivity(
+                                PreferenceActivity.createIntent(
+                                    launcher,
+                                    AppDrawerAppListToFolder(folderId),
+                                ),
+                            )
+                            true
+                        },
+                    )
+                }
+                if (!prefs2.lockHomeScreen.firstCached()) {
+                    add(
+                        OptionsPopupView.OptionItem(
+                            launcher,
+                            R.string.action_add_to_workspace,
+                            R.drawable.ic_home_screen,
+                            StatsLogManager.LauncherEvent.IGNORE,
+                        ) {
+                            DrawerFolderToHome.addToHome(launcher, folderIcon.mInfo)
+                            true
+                        },
+                    )
+                }
+            }
+            if (options.isEmpty()) return false
 
             val bounds = Rect()
             launcher.dragLayer.getDescendantRectRelativeToSelf(folderIcon, bounds)
-            // Unlike regular app, folder does not have any code that would allow it to be showing
-            // any popup we have to create our own.
-            //
-            // In the future we should perhaps move this entire code to a dedicated file like
-            // LawnchairFolderShortcut.kt
             return OptionsPopupView.show<LawnchairLauncher>(
                 launcher,
                 RectF(bounds),
-                listOf(
-                    OptionsPopupView.OptionItem(
-                        launcher,
-                        R.string.edit_folder,
-                        R.drawable.ic_edit,
-                        StatsLogManager.LauncherEvent.IGNORE,
-                    ) {
-                        launcher.startActivity(
-                            PreferenceActivity.createIntent(
-                                launcher,
-                                AppDrawerAppListToFolder(folderId),
-                            ),
-                        )
-                        true
-                    },
-                ),
+                options,
                 true,
             ) != null
         }
