@@ -76,9 +76,19 @@ class ShizukuTaskSource(context: Context) {
         taskIds.count { id -> runCatching { client.removeTask(id) }.getOrDefault(false) }
     } ?: 0
 
-    fun setLocked(card: RecentCard, locked: Boolean) {
-        val component = card.component ?: return
-        locks.setLocked(component, card.entry.userId, locked)
+    /**
+     * Enregistre le verrou de la tâche. Retourne `false` si le système l'a refusé : un échec ici ne doit
+     * jamais faire planter l'appli (sur Android 17, certains appels réservés au lanceur système sont refusés).
+     */
+    fun setLocked(card: RecentCard, locked: Boolean): Boolean {
+        val component = card.component ?: return false
+        return try {
+            locks.setLocked(component, card.entry.userId, locked)
+            true
+        } catch (e: Throwable) {
+            Log.w(TAG, "Verrouillage de la tâche impossible", e)
+            false
+        }
     }
 
     fun isLocked(entry: RecentTaskEntry, component: ComponentName?): Boolean = component?.let { locks.isLocked(it, entry.userId) } ?: false

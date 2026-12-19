@@ -3,6 +3,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
 import android.util.Log
@@ -55,7 +56,7 @@ object LawnchairLockedStateController {
 
         if (lockedListWithUserId.isEmpty() &&
             getLockedListFromProvider(
-                ActivityManagerWrapper.getInstance().currentUserId,
+                currentUserId(),
             )
         ) {
             buildPackageNameList()
@@ -108,14 +109,14 @@ object LawnchairLockedStateController {
                     Settings.System.getStringForUser(
                         applicationContext.contentResolver,
                         RECENT_TASK_LOCKED_LIST_BK,
-                        ActivityManagerWrapper.getInstance().currentUserId,
+                        currentUserId(),
                     )
                 if (recentTaskLockedListBk == null) {
                     Settings.System.putStringForUser(
                         applicationContext.contentResolver,
                         RECENT_TASK_LOCKED_LIST_BK,
                         "done",
-                        ActivityManagerWrapper.getInstance().currentUserId,
+                        currentUserId(),
                     )
                 }
             } catch (e: Exception) {
@@ -165,6 +166,27 @@ object LawnchairLockedStateController {
         return input.substring(0, input.lastIndexOf("#")) + "}"
     }
 
+    /** Faux dès que le système a refusé `getCurrentUser()` : inutile de relancer un appel Binder voué à l'échec. */
+    @Volatile
+    private var canQueryCurrentUser = true
+
+    /**
+     * Utilisateur courant. Depuis Android 17, `getCurrentUser()` exige INTERACT_ACROSS_USERS : le lanceur du
+     * système peut l'appeler, pas Lawnchair quand il n'est qu'une appli ordinaire (Récents sans root). On
+     * retombe alors sur l'utilisateur du processus (`UserHandle.hashCode()` est son identifiant) plutôt que
+     * de faire planter l'appli, et on ne retente pas l'appel refusé.
+     */
+    private fun currentUserId(): Int {
+        if (canQueryCurrentUser) {
+            try {
+                return ActivityManagerWrapper.getInstance().currentUserId
+            } catch (_: SecurityException) {
+                canQueryCurrentUser = false
+            }
+        }
+        return Process.myUserHandle().hashCode()
+    }
+
     private fun writeToProvider() {
         val sb = StringBuilder()
         lockedListWithUserId.forEach { taskIdentifier ->
@@ -172,7 +194,7 @@ object LawnchairLockedStateController {
         }
         writeLockedListToProvider(
             sb.toString(),
-            ActivityManagerWrapper.getInstance().currentUserId,
+            currentUserId(),
         )
     }
 

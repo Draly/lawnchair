@@ -112,7 +112,11 @@ class ShizukuRecentsViewModel(application: Application) : AndroidViewModel(appli
     fun toggleLock(card: RecentCard) {
         val locked = !card.locked
         updateCards { cards -> cards.map { if (it.taskId == card.taskId) it.copy(locked = locked) else it } }
-        viewModelScope.launch { withContext(Dispatchers.IO) { source.setLocked(card, locked) } }
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { source.setLocked(card, locked) }
+            // Enregistrement impossible : la carte ne doit pas afficher un cadenas qui n'existe pas.
+            if (!saved) updateCards { cards -> cards.map { if (it.taskId == card.taskId) it.copy(locked = card.locked) else it } }
+        }
     }
 
     private fun updateCards(transform: (List<RecentCard>) -> List<RecentCard>) {
