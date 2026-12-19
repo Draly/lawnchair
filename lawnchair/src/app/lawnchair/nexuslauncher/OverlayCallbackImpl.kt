@@ -13,6 +13,7 @@ import com.android.launcher3.LauncherPrefs
 import com.android.systemui.plugins.shared.LauncherOverlayManager
 import com.android.systemui.plugins.shared.LauncherOverlayManager.LauncherOverlay
 import com.android.systemui.plugins.shared.LauncherOverlayManager.LauncherOverlayCallbacks
+import com.android.systemui.plugins.shared.LauncherOverlayManager.LauncherOverlayTouchProxy
 import com.google.android.libraries.launcherclient.ISerializableScrollCallback
 import com.google.android.libraries.launcherclient.LauncherClient
 import com.google.android.libraries.launcherclient.LauncherClientCallbacks
@@ -24,6 +25,9 @@ import com.google.android.libraries.launcherclient.StaticInteger
  * see [LauncherClientService.setClient].
  *
  * Implements [LauncherClientCallbacks] and sends all the corresponding callbacks to [Launcher].
+ *
+ * When the bound service is not attached (recent Google app versions refuse it to every launcher but
+ * the Pixel Launcher), the feed falls back to [FeedActivityOverlay], which opens Google's feed activity.
  */
 class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     LauncherOverlay,
@@ -35,10 +39,14 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     private var mLauncherOverlayCallbacks: LauncherOverlayCallbacks? = null
     private var mWasOverlayAttached = false
     private var mFlags = 0
+    private var mFeedEnabled = false
+    private val mActivityOverlay = FeedActivityOverlay(mLauncher)
+    private var mActiveOverlay: LauncherOverlayTouchProxy? = null
 
     init {
         val prefs = PreferenceManager2.getInstance(mLauncher)
         val enableFeed = prefs.enableFeed.firstCached()
+        mFeedEnabled = enableFeed
         mClient = LauncherClient(
             mLauncher,
             this,
@@ -51,8 +59,26 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     }
 
     fun setEnableFeed(enable: Boolean) {
+        mFeedEnabled = enable
         mClient.setEnableFeed(enable)
         reconnect()
+        updateOverlay()
+    }
+
+    /**
+     * The bound service wins whenever it is attached; otherwise the feed activity takes over if the
+     * feed is enabled and Google exposes it. Must only run once the workspace exists.
+     */
+    private fun updateOverlay() {
+        val target: LauncherOverlayTouchProxy? = when {
+            mWasOverlayAttached -> this
+            mFeedEnabled && FeedActivityOverlay.isAvailable(mLauncher) -> mActivityOverlay
+            else -> null
+        }
+        if (target !== mActiveOverlay) {
+            mActiveOverlay = target
+            mLauncher.setLauncherOverlay(target)
+        }
     }
 
     override fun onDeviceProvideChanged() {
@@ -61,6 +87,7 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
 
     override fun onAttachedToWindow() {
         mClient.onAttachedToWindow()
+        updateOverlay()
     }
 
     override fun onDetachedFromWindow() {
@@ -68,15 +95,21 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     }
 
     override fun openOverlay() {
-        mClient.showOverlay(true)
+        if (mActiveOverlay === mActivityOverlay) {
+            mActivityOverlay.open()
+        } else {
+            mClient.showOverlay(true)
+        }
     }
 
     override fun hideOverlay(animate: Boolean) {
         mClient.hideOverlay(animate)
+        mActivityOverlay.hide(animate)
     }
 
     override fun hideOverlay(duration: Int) {
         mClient.hideOverlay(duration)
+        mActivityOverlay.hide(animate = duration > 0)
     }
 
     fun onActivityCreated(activity: Activity, bundle: Bundle?) = Unit
@@ -87,6 +120,8 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
 
     override fun onActivityResumed() {
         mClient.onResume()
+        // The feed activity is gone: put the home screen back in place.
+        mActivityOverlay.hide(animate = false)
     }
 
     override fun onActivityPaused() {
@@ -95,6 +130,8 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
 
     override fun onActivityStopped() {
         mClient.onStop()
+        // Covered by the feed activity: reset now so the home screen is in place when it closes.
+        mActivityOverlay.hide(animate = false)
     }
 
     fun onActivitySaveInstanceState(activity: Activity, bundle: Bundle) = Unit
@@ -114,7 +151,7 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     override fun onServiceStateChanged(overlayAttached: Boolean) {
         if (overlayAttached != mWasOverlayAttached) {
             mWasOverlayAttached = overlayAttached
-            mLauncher.setLauncherOverlay(if (overlayAttached) this else null)
+            updateOverlay()
         }
     }
 
@@ -148,6 +185,7 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
 
         fun minusOneAvailable(context: Context): Boolean {
             return FeedBridge.useBridge(context) ||
+                FeedActivityOverlay.isAvailable(context) ||
                 context.applicationInfo.flags and
                 (ApplicationInfo.FLAG_DEBUGGABLE or ApplicationInfo.FLAG_SYSTEM) != 0
         }

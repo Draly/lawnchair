@@ -755,6 +755,7 @@
     <string name="minus_one_unavailable">No feed apps installed</string>
     <string name="minus_one">Feed</string>
     <string name="feed_provider">Feed provider</string>
+    <string name="feed_needs_shizuku">The Google feed needs Shizuku. Start it and allow Lawnchair in the Shizuku app.</string>
 
     <string name="wallpaper_scrolling_label">Scroll wallpaper</string>
     <string name="wallpaper_depth_effect_label">Wallpaper depth effect</string>

@@ -89,6 +89,11 @@ internal class PrivilegedTaskClient private constructor(
         .filter { it.name == "getTasks" }
         .maxByOrNull { it.parameterTypes.size }
 
+    /** Idem pour `startActivityAsUser`, dont les paramètres ont changé selon les versions. */
+    private val startActivityAsUserMethod = atmInterface.methods
+        .filter { it.name == "startActivityAsUser" }
+        .maxByOrNull { it.parameterTypes.size }
+
     /** Service d'instantanés d'Android 17 et plus, ou `null` sur les versions antérieures. */
     private val snapshotService: SnapshotService? by lazy {
         try {
@@ -144,6 +149,37 @@ internal class PrivilegedTaskClient private constructor(
     fun removeTask(taskId: Int): Boolean {
         val method = requireNotNull(removeTaskMethod) { "removeTask est absent" }
         return method.call(atm, taskId) as? Boolean ?: false
+    }
+
+    /**
+     * Lance une activité avec l'identité du shell. Certaines activités exigent une permission que seuls le
+     * shell et le système détiennent : le flux de l'app Google demande `SYSTEM_APPLICATION_OVERLAY`. Les
+     * arguments sont remplis d'après leur type pour absorber les changements de signature.
+     */
+    fun startActivity(intent: Intent, options: Bundle? = null): Boolean {
+        val method = requireNotNull(startActivityAsUserMethod) { "startActivityAsUser est absent" }
+        val userId = Process.myUid() / PER_USER_RANGE
+        val intCount = method.parameterTypes.count { it == Int::class.java }
+        var intIndex = 0
+        var stringIndex = 0
+        val args: Array<Any?> = method.parameterTypes.map<Class<*>, Any?> { type ->
+            when (type) {
+                Intent::class.java -> intent
+
+                Bundle::class.java -> options
+
+                // Le premier texte est le paquet appelant, qui doit appartenir à l'identité shell.
+                String::class.java -> if (stringIndex++ == 0) SHELL_PACKAGE else null
+
+                // Les entiers sont le code de requête et les drapeaux, puis l'utilisateur en dernier.
+                Int::class.java -> if (++intIndex == intCount) userId else 0
+
+                // Le thread appelant, le jeton de résultat et le profileur restent vides.
+                else -> null
+            }
+        }.toTypedArray()
+        val result = method.call(atm, *args) as? Int ?: return false
+        return result in START_SUCCESS_RANGE
     }
 
     /** Tâches en cours d'exécution, y compris celles du lanceur : les Récents du système en font partie. */
@@ -245,6 +281,7 @@ internal class PrivilegedTaskClient private constructor(
     companion object {
         private const val TAG = "PrivilegedTaskClient"
         private const val ATM_SERVICE = "activity_task"
+        private const val SHELL_PACKAGE = "com.android.shell"
         private const val RECENT_IGNORE_UNAVAILABLE = 0x0002
         private const val RECENT_INCLUDE_PROFILES = 0x0004
         private const val RESOLUTION_ANY = 3

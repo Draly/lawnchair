@@ -38,6 +38,9 @@
     <string name="secured_apps_native_failed">Impossible de modifier le verrouillage de cette appli</string>
     <string name="hidden_apps_secure_hint">Touchez le cadenas à côté d\'une appli masquée pour la sécuriser.</string>
 
+    <!-- Flux Google ouvert comme une activité (demande Shizuku) -->
+    <string name="feed_needs_shizuku">Le flux Google a besoin de Shizuku. Démarrez-le et autorisez Lawnchair dans l\'application Shizuku.</string>
+
     <!-- Récents sans root (Shizuku + service d'accessibilité) -->
     <string name="shizuku_recents_open_shizuku">Ouvrir Shizuku</string>
     <string name="shizuku_recents_grant_permission">Autoriser</string>
