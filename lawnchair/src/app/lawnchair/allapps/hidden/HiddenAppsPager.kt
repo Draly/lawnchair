@@ -15,9 +15,14 @@ import kotlin.math.abs
  *
  * Le tiroir défile suivant [scrollAxis] (verticalement aujourd'hui) ; le changement de page se fait
  * par un balayage suivant l'axe **perpendiculaire** (horizontal aujourd'hui). Les pages sont alignées
- * dans l'ordre [HiddenPage.MAIN] → [HiddenPage.HIDDEN] → [HiddenPage.SECURED] (les pages vides sont
- * omises). Un balayage change d'une seule page : le premier révèle les apps masquées, le second dans
- * le même sens les apps masquées sécurisées. En écriture de droite à gauche, l'ordre est inversé.
+ * dans l'ordre [HiddenPage.MAIN] → [HiddenPage.HIDDEN] → [HiddenPage.SECURED]. Un balayage change
+ * d'une seule page : celui qui part du tiroir principal révèle les apps masquées.
+ *
+ * Les apps masquées sécurisées ne s'ouvrent pas par un simple balayage de plus : il faut, depuis la page
+ * des apps masquées, un **double balayage**. Un premier balayage vers l'avant fait seulement rebondir la
+ * page ; si un second commence moins de [HiddenPagePlanner.DOUBLE_SWIPE_WINDOW_MS] après la fin du premier,
+ * la page sécurisée se déverrouille et suit le doigt. Le balayage qui ouvre la page masquée ne compte pas
+ * dans le double. En écriture de droite à gauche, l'ordre est inversé.
  *
  * Cette classe ne connaît pas le tiroir : elle pilote les vues fournies par le [Host] en les
  * translatant, et lui notifie les changements d'état.
@@ -80,8 +85,25 @@ class HiddenAppsPager @JvmOverloads constructor(
     private var lastAlong = 0f
     private var dragRaw = 0f
     private var dragStartIndex = 0
+    private var dragStartPage = HiddenPage.MAIN
+    private var dragTowardNext = false
     private var velocityTracker: VelocityTracker? = null
     private var animator: ValueAnimator? = null
+
+    /**
+     * `true` quand la page sécurisée est atteignable par le geste en cours (double balayage réussi). Le
+     * déverrouillage ne vaut que pour un geste : il est retiré à la fin de l'animation ([finishSettle]).
+     */
+    private var securedUnlocked = false
+
+    /**
+     * Heure de fin du dernier balayage vers l'avant « à vide » sur la page masquée (premier balayage d'un
+     * double balayage), ou [HiddenPagePlanner.NO_SWIPE].
+     */
+    private var lastForwardSwipeEnd = HiddenPagePlanner.NO_SWIPE
+
+    /** `true` quand l'animation en cours ramène à la page de départ (rebond) : un nouveau geste peut l'interrompre. */
+    private var bouncing = false
 
     fun isDragging() = dragging
 
@@ -94,6 +116,7 @@ class HiddenAppsPager @JvmOverloads constructor(
     private fun pages() = HiddenPagePlanner.pages(
         hasHidden = host.hasContent(HiddenPage.HIDDEN),
         hasSecured = host.hasContent(HiddenPage.SECURED),
+        securedUnlocked = securedUnlocked || currentPage == HiddenPage.SECURED,
     )
 
     // --- Géométrie ---------------------------------------------------------------------------
@@ -145,6 +168,8 @@ class HiddenAppsPager @JvmOverloads constructor(
     fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // Le rebond d'un premier balayage « à vide » ne doit pas faire perdre le second du double balayage.
+                if (bouncing && animator != null) cancelBounce()
                 tracking = !dragging && animator == null && host.isGestureAllowed() && pages().size > 1
                 if (tracking) {
                     downAlong = along(ev)
@@ -181,15 +206,22 @@ class HiddenAppsPager @JvmOverloads constructor(
     }
 
     private fun startDrag(ev: MotionEvent, deltaAlong: Float): Boolean {
+        val towardNext = -deltaAlong * forwardSign() > 0f
+        // Double balayage : sur la page masquée, un balayage vers l'avant qui suit de près le précédent
+        // déverrouille la page sécurisée pour la durée de ce geste.
+        securedUnlocked = currentPage == HiddenPage.HIDDEN && towardNext &&
+            HiddenPagePlanner.isDoubleSwipe(lastForwardSwipeEnd, downTime)
         val pages = pages()
         val index = pages.indexOf(currentPage).coerceAtLeast(0)
-        val towardNext = -deltaAlong * forwardSign() > 0f
         if (!HiddenPagePlanner.canStartDrag(index, pages.size, towardNext, host.mainCanScrollForward())) {
+            securedUnlocked = false
             return false
         }
         dragging = true
         tracking = false
         dragStartIndex = index
+        dragStartPage = currentPage
+        dragTowardNext = towardNext
         dragRaw = index.toFloat()
         lastAlong = along(ev)
         host.getContainer().parent?.requestDisallowInterceptTouchEvent(true)
@@ -244,8 +276,14 @@ class HiddenAppsPager @JvmOverloads constructor(
         }
         recycleVelocityTracker()
         dragging = false
-        val pageCount = pages().size
-        val target = HiddenPagePlanner.settleIndex(position, dragStartIndex, forwardVelocity, flingThreshold, pageCount)
+        val pages = pages()
+        val target = HiddenPagePlanner.settleIndex(position, dragStartIndex, forwardVelocity, flingThreshold, pages.size)
+        // Un balayage vers l'avant parti de la page masquée et resté dessus (rebond, ou page sécurisée abandonnée
+        // en route) est le premier balayage d'un éventuel double balayage : on retient l'heure de son doigt levé.
+        val reachedPage = pages.getOrElse(target) { HiddenPage.MAIN }
+        val forwardSwipeFromHidden = !cancelled && dragTowardNext &&
+            dragStartPage == HiddenPage.HIDDEN && reachedPage == HiddenPage.HIDDEN
+        lastForwardSwipeEnd = if (forwardSwipeFromHidden) ev.eventTime else HiddenPagePlanner.NO_SWIPE
         settle(target, animate = true)
     }
 
@@ -257,6 +295,9 @@ class HiddenAppsPager @JvmOverloads constructor(
      */
     fun reset(animate: Boolean) {
         tracking = false
+        // Plus de premier balayage en attente ; le déverrouillage de la page sécurisée, lui, est retiré à la fin
+        // du retour (finishSettle), pour ne pas la faire disparaître d'un coup pendant une animation.
+        lastForwardSwipeEnd = HiddenPagePlanner.NO_SWIPE
         if (dragging) {
             dragging = false
             recycleVelocityTracker()
@@ -279,6 +320,9 @@ class HiddenAppsPager @JvmOverloads constructor(
     private fun settle(index: Int, animate: Boolean) {
         val pages = pages()
         val page = pages.getOrElse(index) { HiddenPage.MAIN }
+        // Retour à la page de départ (balayage « à vide » ou geste abandonné) : un nouveau geste peut interrompre
+        // l'animation.
+        bouncing = animate && page == currentPage
         currentPage = page
         val target = pages.indexOf(page).toFloat()
         animator?.cancel()
@@ -308,9 +352,21 @@ class HiddenAppsPager @JvmOverloads constructor(
     }
 
     private fun finishSettle(target: Float) {
-        setPosition(target)
+        // Le déverrouillage ne vaut que pour un geste : sauf si elle est affichée, la page sécurisée redevient
+        // inatteignable et ses vues retrouvent leur état de repos.
+        securedUnlocked = false
+        bouncing = false
+        val settledIndex = pages().indexOf(currentPage)
+        setPosition(if (settledIndex >= 0) settledIndex.toFloat() else target)
         host.onMovingChanged(false)
         host.onPageSettled(currentPage)
+    }
+
+    /** Interrompt le rebond en cours et replace les pages au repos. */
+    private fun cancelBounce() {
+        animator?.cancel()
+        animator = null
+        finishSettle(pages().indexOf(currentPage).coerceAtLeast(0).toFloat())
     }
 
     private fun recycleVelocityTracker() {

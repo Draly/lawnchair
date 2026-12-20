@@ -934,7 +934,7 @@
 
     <!-- Hidden apps swipe and secured apps -->
     <string name="hidden_apps_swipe_label">Swipe to reveal hidden apps</string>
-    <string name="hidden_apps_swipe_description">In the app drawer, swipe sideways to show hidden apps, then swipe again for secured apps</string>
+    <string name="hidden_apps_swipe_description">In the app drawer, swipe sideways to show hidden apps, then swipe twice in quick succession for secured apps</string>
     <string name="secured_apps_label">Secured apps</string>
     <string name="secure_app">Secure app</string>
     <string name="secure_app_description">Ask for your fingerprint, face or screen lock before opening</string>

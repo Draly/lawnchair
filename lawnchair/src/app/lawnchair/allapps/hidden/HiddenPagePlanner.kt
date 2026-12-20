@@ -13,7 +13,7 @@ enum class HiddenPage {
     /** Applications masquées non sécurisées. */
     HIDDEN,
 
-    /** Applications masquées et sécurisées. */
+    /** Applications masquées et sécurisées, atteintes par un double balayage depuis [HIDDEN]. */
     SECURED,
 }
 
@@ -34,11 +34,42 @@ enum class ScrollAxis {
  */
 object HiddenPagePlanner {
 
-    /** Une page sans application est omise : le geste ne mène jamais à une page vide. */
-    fun pages(hasHidden: Boolean, hasSecured: Boolean): List<HiddenPage> = buildList {
+    /** Valeur de « aucun balayage mémorisé » pour [isDoubleSwipe]. */
+    const val NO_SWIPE = -1L
+
+    /**
+     * Écart maximal (ms) entre le doigt levé du premier balayage et le doigt posé du second pour qu'ils
+     * forment un double balayage, comme l'écart d'un double-tap. Constante unique à ajuster à l'usage.
+     */
+    const val DOUBLE_SWIPE_WINDOW_MS = 300L
+
+    /**
+     * Pages atteignables, dans l'ordre où le geste les parcourt.
+     *
+     * La page des applications masquées est le passage obligé vers les sécurisées : elle subsiste (vide) quand
+     * toutes les applications masquées sont sécurisées, sinon un balayage simple mènerait directement aux
+     * sécurisées. Pour le reste, une page sans application est omise.
+     *
+     * La page sécurisée n'est atteignable que si [securedUnlocked] : double balayage en cours ou réussi, ou
+     * page déjà affichée.
+     */
+    fun pages(hasHidden: Boolean, hasSecured: Boolean, securedUnlocked: Boolean): List<HiddenPage> = buildList {
         add(HiddenPage.MAIN)
-        if (hasHidden) add(HiddenPage.HIDDEN)
-        if (hasSecured) add(HiddenPage.SECURED)
+        if (hasHidden || hasSecured) add(HiddenPage.HIDDEN)
+        if (hasSecured && securedUnlocked) add(HiddenPage.SECURED)
+    }
+
+    /**
+     * Indique si un balayage dont le doigt se pose à [downTime] forme un double balayage avec le précédent,
+     * terminé (doigt levé) à [previousSwipeEnd].
+     *
+     * @param previousSwipeEnd heure de fin du premier balayage, ou [NO_SWIPE] s'il n'y en a pas
+     * @param downTime heure à laquelle le doigt du second balayage se pose
+     * @param window écart maximal toléré (borne incluse), en millisecondes
+     */
+    fun isDoubleSwipe(previousSwipeEnd: Long, downTime: Long, window: Long = DOUBLE_SWIPE_WINDOW_MS): Boolean {
+        if (previousSwipeEnd == NO_SWIPE) return false
+        return downTime - previousSwipeEnd in 0..window
     }
 
     /** Page à conserver quand l'ensemble des pages change (ex. la dernière app d'une page est supprimée). */
@@ -53,7 +84,8 @@ object HiddenPagePlanner {
      *
      * Depuis la page principale, seul le sens « vers les pages suivantes » est pris en charge, et
      * seulement quand les onglets perso/pro n'ont plus de page à parcourir (sinon le balayage appartient
-     * à ces onglets). Depuis une page masquée, les deux sens appartiennent au geste.
+     * à ces onglets). Depuis une page masquée, les deux sens appartiennent au geste (vers l'avant depuis la
+     * dernière page atteignable, la page rebondit).
      */
     fun canStartDrag(
         pageIndex: Int,

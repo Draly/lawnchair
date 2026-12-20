@@ -20,7 +20,7 @@
 
     <!-- Balayage vers les applis masquées et applis sécurisées -->
     <string name="hidden_apps_swipe_label">Balayer pour afficher les applis masquées</string>
-    <string name="hidden_apps_swipe_description">Dans le tiroir des applis, balayez sur le côté pour afficher les applis masquées, puis encore une fois pour les applis sécurisées</string>
+    <string name="hidden_apps_swipe_description">Dans le tiroir des applis, balayez sur le côté pour afficher les applis masquées, puis balayez deux fois de suite rapidement pour les applis sécurisées</string>
     <string name="secured_apps_label">Applis sécurisées</string>
     <string name="secure_app">Sécuriser l\'appli</string>
     <string name="secure_app_description">Demander votre empreinte, votre visage ou le verrouillage de l\'écran avant l\'ouverture</string>

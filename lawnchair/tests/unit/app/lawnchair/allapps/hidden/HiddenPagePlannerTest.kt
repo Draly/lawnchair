@@ -9,24 +9,43 @@ class HiddenPagePlannerTest {
 
     @Test
     fun `sans application masquée, seule la page principale existe`() {
-        assertThat(HiddenPagePlanner.pages(hasHidden = false, hasSecured = false))
-            .containsExactly(HiddenPage.MAIN)
+        for (unlocked in listOf(false, true)) {
+            assertThat(HiddenPagePlanner.pages(hasHidden = false, hasSecured = false, securedUnlocked = unlocked))
+                .containsExactly(HiddenPage.MAIN)
+        }
     }
 
     @Test
-    fun `les pages suivent l'ordre principale, masquées, sécurisées`() {
-        assertThat(HiddenPagePlanner.pages(hasHidden = true, hasSecured = true))
+    fun `les pages suivent l'ordre principale, masquées, sécurisées une fois déverrouillées`() {
+        assertThat(HiddenPagePlanner.pages(hasHidden = true, hasSecured = true, securedUnlocked = true))
             .containsExactly(HiddenPage.MAIN, HiddenPage.HIDDEN, HiddenPage.SECURED)
             .inOrder()
     }
 
     @Test
-    fun `une page vide est omise`() {
-        assertThat(HiddenPagePlanner.pages(hasHidden = true, hasSecured = false))
+    fun `la page sécurisée est inatteignable tant qu'elle n'est pas déverrouillée`() {
+        assertThat(HiddenPagePlanner.pages(hasHidden = true, hasSecured = true, securedUnlocked = false))
             .containsExactly(HiddenPage.MAIN, HiddenPage.HIDDEN)
             .inOrder()
-        assertThat(HiddenPagePlanner.pages(hasHidden = false, hasSecured = true))
-            .containsExactly(HiddenPage.MAIN, HiddenPage.SECURED)
+    }
+
+    @Test
+    fun `sans application sécurisée, la page sécurisée n'existe jamais`() {
+        for (unlocked in listOf(false, true)) {
+            assertThat(HiddenPagePlanner.pages(hasHidden = true, hasSecured = false, securedUnlocked = unlocked))
+                .containsExactly(HiddenPage.MAIN, HiddenPage.HIDDEN)
+                .inOrder()
+        }
+    }
+
+    @Test
+    fun `la page masquée reste le passage obligé même vide quand il n'y a que des applications sécurisées`() {
+        // Sans cela, un simple balayage mènerait directement aux applications sécurisées.
+        assertThat(HiddenPagePlanner.pages(hasHidden = false, hasSecured = true, securedUnlocked = false))
+            .containsExactly(HiddenPage.MAIN, HiddenPage.HIDDEN)
+            .inOrder()
+        assertThat(HiddenPagePlanner.pages(hasHidden = false, hasSecured = true, securedUnlocked = true))
+            .containsExactly(HiddenPage.MAIN, HiddenPage.HIDDEN, HiddenPage.SECURED)
             .inOrder()
     }
 
@@ -102,6 +121,14 @@ class HiddenPagePlannerTest {
         }
     }
 
+    @Test
+    fun `depuis la dernière page atteignable, le geste vers l'avant démarre pour faire rebondir la page`() {
+        // Page masquée sans page sécurisée déverrouillée : le balayage rebondit au lieu d'être ignoré.
+        assertThat(
+            HiddenPagePlanner.canStartDrag(pageIndex = 1, pageCount = 2, towardNext = true, mainCanScrollForward = false),
+        ).isTrue()
+    }
+
     // endregion
 
     // region settleIndex
@@ -139,6 +166,13 @@ class HiddenPagePlannerTest {
         assertThat(settle(position = 0f, start = 0, velocity = 900f, pageCount = 1)).isEqualTo(0)
     }
 
+    @Test
+    fun `un balayage vers l'avant depuis la dernière page atteignable revient à cette page`() {
+        // Pages atteignables : principale et masquée (la page sécurisée est verrouillée).
+        assertThat(settle(position = 1.3f, start = 1, velocity = 0f, pageCount = 2)).isEqualTo(1)
+        assertThat(settle(position = 1.3f, start = 1, velocity = 900f, pageCount = 2)).isEqualTo(1)
+    }
+
     // endregion
 
     // region dragPosition
@@ -165,6 +199,60 @@ class HiddenPagePlannerTest {
     fun `résistance au-delà de la dernière page`() {
         assertThat(HiddenPagePlanner.dragPosition(raw = 3f, startIndex = 2, pageCount = 3))
             .isWithin(EPSILON).of(2.3f)
+    }
+
+    @Test
+    fun `la page masquée résiste quand la page sécurisée est verrouillée`() {
+        assertThat(HiddenPagePlanner.dragPosition(raw = 2f, startIndex = 1, pageCount = 2))
+            .isWithin(EPSILON).of(1.3f)
+    }
+
+    // endregion
+
+    // region isDoubleSwipe
+
+    @Test
+    fun `sans premier balayage, il n'y a pas de double balayage`() {
+        assertThat(
+            HiddenPagePlanner.isDoubleSwipe(previousSwipeEnd = HiddenPagePlanner.NO_SWIPE, downTime = 10_000L),
+        ).isFalse()
+        // Un horodatage proche de zéro ne doit pas être confondu avec un balayage mémorisé.
+        assertThat(
+            HiddenPagePlanner.isDoubleSwipe(previousSwipeEnd = HiddenPagePlanner.NO_SWIPE, downTime = 100L),
+        ).isFalse()
+    }
+
+    @Test
+    fun `un second balayage dans la fenêtre forme un double balayage`() {
+        assertThat(HiddenPagePlanner.isDoubleSwipe(previousSwipeEnd = 10_000L, downTime = 10_200L)).isTrue()
+        assertThat(HiddenPagePlanner.isDoubleSwipe(previousSwipeEnd = 10_000L, downTime = 10_000L)).isTrue()
+    }
+
+    @Test
+    fun `la borne de la fenêtre est incluse`() {
+        val window = HiddenPagePlanner.DOUBLE_SWIPE_WINDOW_MS
+        assertThat(HiddenPagePlanner.isDoubleSwipe(previousSwipeEnd = 10_000L, downTime = 10_000L + window)).isTrue()
+        assertThat(HiddenPagePlanner.isDoubleSwipe(previousSwipeEnd = 10_000L, downTime = 10_000L + window + 1)).isFalse()
+    }
+
+    @Test
+    fun `un second balayage trop tardif ne forme pas un double balayage`() {
+        assertThat(HiddenPagePlanner.isDoubleSwipe(previousSwipeEnd = 10_000L, downTime = 12_000L)).isFalse()
+    }
+
+    @Test
+    fun `un second balayage antérieur à la fin du premier est rejeté`() {
+        assertThat(HiddenPagePlanner.isDoubleSwipe(previousSwipeEnd = 10_000L, downTime = 9_999L)).isFalse()
+    }
+
+    @Test
+    fun `la fenêtre peut être ajustée`() {
+        assertThat(
+            HiddenPagePlanner.isDoubleSwipe(previousSwipeEnd = 10_000L, downTime = 10_300L, window = 200L),
+        ).isFalse()
+        assertThat(
+            HiddenPagePlanner.isDoubleSwipe(previousSwipeEnd = 10_000L, downTime = 10_150L, window = 200L),
+        ).isTrue()
     }
 
     // endregion
