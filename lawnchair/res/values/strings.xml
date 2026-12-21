@@ -1071,6 +1071,10 @@
 
     <string name="show_app_search_bar">Show search bar</string>
     <string name="pref_search_auto_show_keyboard">Automatically show keyboard</string>
+    <string name="pref_search_bar_at_bottom">Search bar at the bottom</string>
+    <string name="pref_search_bar_at_bottom_description">Move the app drawer search bar to the bottom of the screen, above the keyboard</string>
+    <string name="pref_search_hold_to_search">Hold to search</string>
+    <string name="pref_search_hold_to_search_description">Swipe up from the home screen and keep your finger on the screen for half a second to focus the search bar and open the keyboard</string>
 
     <string name="fuzzy_search_title">Fuzzy search</string>
     <string name="fuzzy_search_desc">Approximate matching for app searches</string>

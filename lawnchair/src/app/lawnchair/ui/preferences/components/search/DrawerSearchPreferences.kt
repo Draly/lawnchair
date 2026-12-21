@@ -54,6 +54,16 @@ fun DrawerSearchPreference(
                 adapter = prefs2.autoShowKeyboardInDrawer.getAdapter(),
                 label = stringResource(id = R.string.pref_search_auto_show_keyboard),
             )
+            SwitchPreference(
+                adapter = prefs2.holdToSearchInDrawer.getAdapter(),
+                label = stringResource(id = R.string.pref_search_hold_to_search),
+                description = stringResource(id = R.string.pref_search_hold_to_search_description),
+            )
+            SwitchPreference(
+                adapter = prefs2.drawerSearchBarAtBottom.getAdapter(),
+                label = stringResource(id = R.string.pref_search_bar_at_bottom),
+                description = stringResource(id = R.string.pref_search_bar_at_bottom_description),
+            )
             SearchProvider(
                 context = context,
             )

@@ -48,6 +48,12 @@ public class LauncherAllAppsContainerView extends ActivityAllAppsContainerView<L
     }
 
     @Override
+    protected boolean supportsBottomSearchBar() {
+        // LC-Note: only the launcher drawer; the taskbar drawer keeps its search bar at the top.
+        return true;
+    }
+
+    @Override
     protected int computeNavBarScrimHeight(WindowInsets insets) {
         return Utilities.ATLEAST_Q ? insets.getTappableElementInsets().bottom : insets.getStableInsetBottom();
     }

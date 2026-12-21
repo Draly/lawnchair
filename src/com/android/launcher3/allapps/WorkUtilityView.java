@@ -183,8 +183,12 @@ public class WorkUtilityView extends LinearLayout implements Insettable,
         if (lp != null) {
             int bottomMargin = getResources().getDimensionPixelSize(R.dimen.work_fab_margin_bottom);
             DeviceProfile dp = ActivityContext.lookupContext(getContext()).getDeviceProfile();
-            if (mActivityContext.getAppsView().isSearchBarFloating()) {
+            ActivityAllAppsContainerView<?> appsView = mActivityContext.getAppsView();
+            if (appsView.isSearchBarFloating()) {
                 bottomMargin += dp.getHotseatProfile().getQsbHeight();
+            } else if (appsView.isSearchBarAtBottom()) {
+                // LC-Note: keep the button above the search bar when it is at the bottom.
+                bottomMargin += appsView.getBottomSearchBarSpace();
             }
 
             if (!dp.getDeviceProperties().isGestureMode() && dp.isTaskbarPresent) {

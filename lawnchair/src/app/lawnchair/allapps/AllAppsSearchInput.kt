@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.ViewTreeObserver.OnGlobalFocusChangeListener
+import android.view.WindowInsets
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -68,11 +69,13 @@ import com.android.launcher3.allapps.AllAppsStore
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem
 import com.android.launcher3.allapps.SearchUiManager
 import com.android.launcher3.allapps.search.AllAppsSearchBarController
+import com.android.launcher3.anim.KeyboardInsetAnimationCallback
 import com.android.launcher3.search.SearchCallback
 import com.android.launcher3.util.Themes
 import com.android.systemui.shared.system.BlurUtils
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.launch
 
 class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
@@ -83,7 +86,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     SearchUiManager,
     SearchCallback<AdapterItem>,
     AllAppsStore.OnUpdateListener,
-    ViewTreeObserver.OnGlobalLayoutListener {
+    ViewTreeObserver.OnGlobalLayoutListener,
+    KeyboardInsetAnimationCallback.KeyboardInsetListener {
 
     private lateinit var hint: TextView
     private lateinit var input: FallbackSearchInputView
@@ -123,6 +127,13 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private var initialPaddingRight: Int = 0
     private var paddingAnimator: ValueAnimator? = null
     private var hideSearchBar = false
+
+    // Drawer option: the search bar is pinned to the bottom of the drawer instead of the top.
+    // Mirrors ActivityAllAppsContainerView#isSearchBarAtBottom, which is what pins this view.
+    private val atBottom = prefs2.drawerSearchBarAtBottom.firstCached() &&
+        !prefs2.hideAppDrawerSearchBar.firstCached()
+    private var navBottomInset = 0
+    private var imeBottomInset = 0
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -191,7 +202,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 }
 
                 val backgroundAlpha by animateIntAsState(
-                    if (isFocused || !queryEmpty) 0 else 100,
+                    // At the bottom the bar sits over the app list and the keyboard: keep its pill.
+                    if (!atBottom && (isFocused || !queryEmpty)) 0 else 100,
                 )
 
                 // Ignore other theme attributes to preserve existing behavior
@@ -341,6 +353,12 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             // GONE so top margin/height do not reserve empty space above the app list.
             isGone = true
             layoutParams.height = 0
+        }
+
+        if (atBottom && Utilities.ATLEAST_R) {
+            // The launcher does not resize for the keyboard, so lift the bar above it ourselves,
+            // following the keyboard animation (same approach as the work profile button).
+            setWindowInsetsAnimationCallback(KeyboardInsetAnimationCallback(this))
         }
     }
 
@@ -528,9 +546,12 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     override fun setInsets(insets: Rect) {
+        navBottomInset = insets.bottom
         (layoutParams as MarginLayoutParams).apply {
             topMargin = when {
-                hideSearchBar -> 0
+                // At the bottom, the drawer pads itself for the status bar; the navigation bar
+                // and the keyboard are handled by the translation (see setTranslationY).
+                hideSearchBar || atBottom -> 0
 
                 // Sheet mode already pads the container with status-bar insets; only clear the
                 // drag handle. Re-applying insets.top here created the large empty band under it.
@@ -540,8 +561,36 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 else -> max(-allAppsSearchVerticalOffset, insets.top - qsbMarginTopAdjusting)
             }
         }
+        // Re-clamp the translation now that the navigation bar inset is known.
+        if (atBottom) updateKeyboardTranslation()
         requestLayout()
     }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        if (atBottom && Utilities.ATLEAST_R) {
+            imeBottomInset = if (insets.isVisible(WindowInsets.Type.ime())) {
+                insets.getInsets(WindowInsets.Type.ime()).bottom
+            } else {
+                0
+            }
+            updateKeyboardTranslation()
+        }
+        return super.onApplyWindowInsets(insets)
+    }
+
+    private fun updateKeyboardTranslation() {
+        translationY = -imeBottomInset.toFloat()
+    }
+
+    override fun setTranslationY(translationY: Float) {
+        // At the bottom, always lift the bar at least above the navigation bar. This also clamps
+        // the translation driven by KeyboardInsetAnimationCallback while the keyboard animates.
+        super.setTranslationY(if (atBottom) min(translationY, -navBottomInset.toFloat()) else translationY)
+    }
+
+    override fun onTranslationStart() = Unit
+
+    override fun onTranslationEnd() = Unit
 
     override fun getEditText() = input
 

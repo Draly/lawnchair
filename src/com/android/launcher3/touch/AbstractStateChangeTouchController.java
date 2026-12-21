@@ -48,6 +48,8 @@ import com.android.launcher3.states.StateAnimationConfig;
 import com.android.launcher3.util.FlingBlockCheck;
 import com.android.launcher3.util.TouchController;
 
+import app.lawnchair.gestures.AllAppsHoldToSearch;
+
 /**
  * TouchController for handling state changes
  */
@@ -80,10 +82,14 @@ public abstract class AbstractStateChangeTouchController
     private boolean mCanBlockFling;
     private boolean mAllAppsOvershootStarted;
 
+    // LC-Note: swipe up from the home screen and hold to focus the drawer search box.
+    private final AllAppsHoldToSearch mHoldToSearch;
+
     public AbstractStateChangeTouchController(Launcher l, SingleAxisSwipeDetector.Direction dir) {
         mLauncher = l;
         mDetector = new SingleAxisSwipeDetector(l, this, dir);
         mSwipeDirection = dir;
+        mHoldToSearch = new AllAppsHoldToSearch(l);
     }
 
     protected abstract boolean canInterceptTouch(MotionEvent ev);
@@ -208,6 +214,7 @@ public abstract class AbstractStateChangeTouchController
         }
         mCanBlockFling = mFromState == NORMAL;
         mFlingBlockCheck.unblockFling();
+        mHoldToSearch.onDragStart();
     }
 
     @Override
@@ -246,6 +253,7 @@ public abstract class AbstractStateChangeTouchController
 
         }
 
+        mHoldToSearch.onDrag(displacement, wouldKeepAllAppsOpen());
         return true;
     }
 
@@ -277,6 +285,35 @@ public abstract class AbstractStateChangeTouchController
     }
 
     /**
+     * Returns the (interpolated) progress past which letting go of the swipe completes the
+     * transition to {@link #mToState}, rather than going back to {@link #mFromState}.
+     */
+    private float getSuccessTransitionProgress() {
+        float successTransitionProgress = SUCCESS_TRANSITION_PROGRESS;
+        if (mLauncher.getDeviceProfile().getDeviceProperties().isTablet()
+                && (mToState == ALL_APPS || mFromState == ALL_APPS)) {
+            successTransitionProgress = TABLET_BOTTOM_SHEET_SUCCESS_TRANSITION_PROGRESS;
+        } else if (!mLauncher.getDeviceProfile().getDeviceProperties().isTablet()
+                && mToState == ALL_APPS && mFromState == NORMAL) {
+            successTransitionProgress = AllAppsSwipeController.ALL_APPS_STATE_TRANSITION_MANUAL;
+        } else if (!mLauncher.getDeviceProfile().getDeviceProperties().isTablet()
+                && mToState == NORMAL && mFromState == ALL_APPS) {
+            successTransitionProgress =
+                    1 - AllAppsSwipeController.ALL_APPS_STATE_TRANSITION_MANUAL;
+        }
+        return successTransitionProgress;
+    }
+
+    /**
+     * LC-Note: whether the swipe goes from the home screen to the app drawer, and the drawer would
+     * stay open if the user let go now.
+     */
+    private boolean wouldKeepAllAppsOpen() {
+        return mFromState == NORMAL && mToState == ALL_APPS && mCurrentAnimation != null
+                && mCurrentAnimation.getInterpolatedProgress() > getSuccessTransitionProgress();
+    }
+
+    /**
      * Returns animation config for state transition between provided states
      */
     protected StateAnimationConfig getConfigForStates(
@@ -286,6 +323,8 @@ public abstract class AbstractStateChangeTouchController
 
     @Override
     public void onDragEnd(float velocity) {
+        // The finger is up: too late to hold.
+        mHoldToSearch.cancel();
         if (mCurrentAnimation == null) {
             // Unlikely, but we may have been canceled just before onDragEnd(). We assume whoever
             // canceled us will handle a new state transition to clean up.
@@ -314,20 +353,8 @@ public abstract class AbstractStateChangeTouchController
                             ? mToState : mFromState;
             // snap to top or bottom using the release velocity
         } else {
-            float successTransitionProgress = SUCCESS_TRANSITION_PROGRESS;
-            if (mLauncher.getDeviceProfile().getDeviceProperties().isTablet()
-                    && (mToState == ALL_APPS || mFromState == ALL_APPS)) {
-                successTransitionProgress = TABLET_BOTTOM_SHEET_SUCCESS_TRANSITION_PROGRESS;
-            } else if (!mLauncher.getDeviceProfile().getDeviceProperties().isTablet()
-                    && mToState == ALL_APPS && mFromState == NORMAL) {
-                successTransitionProgress = AllAppsSwipeController.ALL_APPS_STATE_TRANSITION_MANUAL;
-            } else if (!mLauncher.getDeviceProfile().getDeviceProperties().isTablet()
-                    && mToState == NORMAL && mFromState == ALL_APPS) {
-                successTransitionProgress =
-                        1 - AllAppsSwipeController.ALL_APPS_STATE_TRANSITION_MANUAL;
-            }
-            targetState =
-                    (interpolatedProgress > successTransitionProgress) ? mToState : mFromState;
+            targetState = (interpolatedProgress > getSuccessTransitionProgress())
+                    ? mToState : mFromState;
         }
 
         final float endProgress;
@@ -388,6 +415,7 @@ public abstract class AbstractStateChangeTouchController
     }
 
     protected void onSwipeInteractionCompleted(LauncherState targetState) {
+        mHoldToSearch.onSwipeCompleted(targetState);
         onReachedFinalState(mToState);
         clearState();
         boolean shouldGoToTargetState = mGoingBetweenStates || (mToState != targetState);
@@ -443,6 +471,7 @@ public abstract class AbstractStateChangeTouchController
     }
 
     protected void clearState() {
+        mHoldToSearch.cancel();
         cancelAnimationControllers();
         mGoingBetweenStates = true;
         mDetector.finishedScrolling();

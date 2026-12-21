@@ -100,5 +100,11 @@
     <!-- Dock : espace vide au-dessus des icônes -->
     <string name="hotseat_top_space_label">Marge au-dessus du dock</string>
 
+    <!-- Tiroir des applis : barre de recherche -->
+    <string name="pref_search_bar_at_bottom">Barre de recherche en bas</string>
+    <string name="pref_search_bar_at_bottom_description">Place la barre de recherche du tiroir en bas de l\'écran, au-dessus du clavier</string>
+    <string name="pref_search_hold_to_search">Maintenir pour rechercher</string>
+    <string name="pref_search_hold_to_search_description">Balayez vers le haut depuis l\'accueil et gardez le doigt appuyé une demi-seconde pour activer la barre de recherche et ouvrir le clavier</string>
+
     <string name="accessibility_service_description">Pour effectuer certaines actions lorsque vous utilisez un geste, comme verrouiller votre téléphone, Lawnchair a besoin d\'un accès d\'accessibilité.\n\nLawnchair n\'observe pas vos actions, même si tous les services d\'accessibilité demandent ce privilège. Lawnchair ignore tout évènement envoyé par le système.\n\nPour verrouiller votre téléphone ou ouvrir l\'écran Récents, Lawnchair utilise le service d\'accessibilité performGlobalAction.\n\nSeulement si vous activez « Utiliser les Récents de Lawnchair », Lawnchair regarde aussi à quel moment l\'écran Récents du système apparaît, et rien d\'autre, afin d\'ouvrir son propre écran Récents à la place.</string>
 </resources>
