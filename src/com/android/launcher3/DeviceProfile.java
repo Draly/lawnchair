@@ -901,8 +901,16 @@ public class DeviceProfile {
         HotseatMode hotseatMode = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHotseatMode());
         boolean isQsbEnable = hotseatMode.getLayoutResourceId() != R.layout.empty_view;
         // Ensure there is enough space for folder icons and vertical centering in dock cells.
+        // LC-Note: the dock "Top padding" setting shrinks the empty margin above the dock icons. The
+        // icons do not move: the `space` added to the bar below follows the cell height. With labels,
+        // the cell keeps enough room for them (the icon is centered, the label hangs below it). It
+        // only applies to the usual bottom dock, the other layouts keep the full-size cell.
+        float hotseatTopFactor = (isVerticalBarLayout() || isQsbInline || isQsbOnTop())
+                ? 1f
+                : PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHotseatTopFactor());
         hotseatCellHeightPx = app.lawnchair.util.DockCellSize.calculate(
-                hotseatIconSizePx, iconTextHeight, isLabelInDock, pxFromDp(48, mMetrics));
+                hotseatIconSizePx, iconTextHeight, iconDrawablePaddingPx, isLabelInDock,
+                pxFromDp(48, mMetrics), hotseatTopFactor);
         hotseatQsbSpace = mHotseatQsbSpaceBase;
         hotseatQsbSpace += isQsbEnable && isLabelInDock ? (iconTextHeight / 2) : 0;
         

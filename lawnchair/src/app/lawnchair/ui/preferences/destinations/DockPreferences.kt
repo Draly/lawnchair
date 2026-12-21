@@ -51,6 +51,7 @@ import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroupHeading
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.util.DockCellSize
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
 
@@ -197,6 +198,13 @@ fun GridSettings(prefs: PreferenceManager, prefs2: PreferenceManager2) {
             showAsPercentage = true,
         )
         SliderPreference(
+            adapter = prefs2.hotseatTopFactor.getAdapter(),
+            label = stringResource(id = R.string.hotseat_top_space_label),
+            valueRange = 0.0F..DockCellSize.MAX_TOP_FACTOR,
+            step = 0.1F,
+            showAsPercentage = true,
+        )
+        SliderPreference(
             adapter = prefs2.pageIndicatorHeightFactor.getAdapter(),
             label = stringResource(id = R.string.page_indicator_height),
             valueRange = 0.0F..1.0F,
@@ -226,6 +234,7 @@ fun ColumnScope.DockPreferencesPreview(modifier: Modifier = Modifier) {
             prefs.hotseatQsbAlpha.getAdapter(),
             prefs.hotseatQsbStrokeWidth.getAdapter(),
             prefs2.hotseatBottomFactor.getAdapter(),
+            prefs2.hotseatTopFactor.getAdapter(),
             prefs2.strokeColorStyle.getAdapter(),
             prefs2.enableLabelInDock.getAdapter(),
             prefs.hotseatBG.getAdapter(),

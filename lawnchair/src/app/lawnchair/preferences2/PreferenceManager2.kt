@@ -637,6 +637,12 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.reloadGrid() },
     )
 
+    val hotseatTopFactor = preference(
+        key = floatPreferencesKey(name = "hotseat_top_factor"),
+        defaultValue = resourceProvider.getFloat(R.dimen.config_default_hotseat_top_factor),
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
     val workspacePaddingHorizontalFactor = preference(
         key = floatPreferencesKey(name = "workspace_padding_horizontal"),
         defaultValue = resourceProvider.getFloat(R.dimen.config_default_workspace_padding_horizontal),

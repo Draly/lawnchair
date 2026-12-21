@@ -97,5 +97,8 @@
     <string name="folder_added_to_home">« %1$s » ajouté à l\'accueil (page %2$d)</string>
     <string name="folder_needs_two_apps">Un dossier doit contenir au moins 2 applis pour être ajouté à l\'accueil</string>
 
+    <!-- Dock : espace vide au-dessus des icônes -->
+    <string name="hotseat_top_space_label">Marge au-dessus du dock</string>
+
     <string name="accessibility_service_description">Pour effectuer certaines actions lorsque vous utilisez un geste, comme verrouiller votre téléphone, Lawnchair a besoin d\'un accès d\'accessibilité.\n\nLawnchair n\'observe pas vos actions, même si tous les services d\'accessibilité demandent ce privilège. Lawnchair ignore tout évènement envoyé par le système.\n\nPour verrouiller votre téléphone ou ouvrir l\'écran Récents, Lawnchair utilise le service d\'accessibilité performGlobalAction.\n\nSeulement si vous activez « Utiliser les Récents de Lawnchair », Lawnchair regarde aussi à quel moment l\'écran Récents du système apparaît, et rien d\'autre, afin d\'ouvrir son propre écran Récents à la place.</string>
 </resources>
